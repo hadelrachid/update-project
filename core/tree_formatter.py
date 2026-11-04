@@ -53,6 +53,7 @@ class TreeFormatter:
             is_dir = os.path.isdir(p)
             children_map[current_parent][leaf_name] = (leaf_name, rel, is_dir)
         
+        tree_counter = [0]
         def build_tree(current_rel_path: str, prefix: str):
             items_dict = children_map.get(current_rel_path, {})
             # Converte para lista e ordena: primeiro pastas, depois arquivos (ordem alfabética)
@@ -60,7 +61,8 @@ class TreeFormatter:
             items.sort(key=lambda x: (not x[2], x[0].lower()))
             
             for i, (name, rel_path, is_dir) in enumerate(items):
-                if progress_callback:
+                tree_counter[0] += 1
+                if progress_callback and (tree_counter[0] == 1 or tree_counter[0] % 50 == 0):
                     progress_callback(1, 2, f"Formatando árvore: {name}")
                 is_last = (i == len(items) - 1)
                 connector = "└── " if is_last else "├── "

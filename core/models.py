@@ -1,5 +1,46 @@
 import os
-from typing import List, Optional
+from dataclasses import dataclass
+from enum import Enum
+from typing import List, Optional, Tuple
+
+class Phase(str, Enum):
+    SCANNING = "SCANNING"
+    TREE = "TREE"
+    REPORT = "REPORT"
+    SYNC = "SYNC"
+    ZIP = "ZIP"
+    COMPLETED = "COMPLETED"
+    ERROR = "ERROR"
+
+@dataclass(frozen=True, slots=True)
+class ScanProgressEvent:
+    """Contrato estritamente imutável de estado/progresso durante a varredura."""
+    total_dirs: int
+    total_files: int
+    current_item: str
+    phase: Phase = Phase.SCANNING
+
+@dataclass(frozen=True, slots=True)
+class ExportProgressEvent:
+    """Contrato estritamente imutável de estado/progresso durante a exportação."""
+    phase: Phase
+    current: int
+    total: int
+    percent: int
+    current_item: str
+    message: str
+
+@dataclass(frozen=True, slots=True)
+class ExportResult:
+    """Estrutura rica de resultado da exportação de projeto."""
+    success: bool
+    named_report_path: str
+    legacy_report_path: str
+    zip_path: Optional[str]
+    total_files: int
+    read_errors: Tuple[Tuple[str, str], ...]
+    warnings: Tuple[str, ...]
+    message: str
 
 class FileNode:
     """Representa um arquivo ou diretório na árvore escaneada."""
@@ -8,7 +49,6 @@ class FileNode:
         self.path = path
         self.is_dir = is_dir
         self.children: List['FileNode'] = []
-        # Para diretórios, indica se ele foi completamente ignorado nas configurações
         self.is_ignored = False 
 
     def add_child(self, child: 'FileNode'):

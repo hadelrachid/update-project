@@ -33,7 +33,7 @@ def run_cli(target_dir: str, profile: str = "audit"):
 
     print("==> Escaneando arquivos do projeto...")
     scanner = Scanner(root_path, file_filter, is_test_file)
-    scanner.scan(progress_callback=lambda msg: print(f"    [SCAN] {msg}"))
+    scanner.scan(progress_callback=lambda ev: print(f"    [SCAN] Pastas: {ev.total_dirs} | Arquivos: {ev.total_files} -> {ev.current_item}") if hasattr(ev, 'current_item') else print(f"    [SCAN] {ev}"))
 
     # Seleciona todos os arquivos encontrados recursivamente respeitando as regras do perfil
     selected_paths = set()
@@ -54,8 +54,8 @@ def run_cli(target_dir: str, profile: str = "audit"):
     def print_val(val: int):
         pass
 
-    success, msg = service.execute(root_path, selected_paths, file_filter, print_text, print_val)
-    print(f"==> {msg}")
+    result = service.execute(root_path, selected_paths, file_filter, print_text, print_val)
+    print(f"==> {result.message}")
 
 def run_gui(profile: str = "audit"):
     from PySide6.QtWidgets import QApplication

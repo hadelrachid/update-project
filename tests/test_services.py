@@ -6,6 +6,7 @@ from core.filters import create_file_filter
 from core.report import ReportGenerator
 from core.compressor import Compressor
 from core.services import ExportProjectService
+from core.models import ExportResult, Phase
 
 class TestExportProjectService(unittest.TestCase):
     def setUp(self):
@@ -28,7 +29,7 @@ class TestExportProjectService(unittest.TestCase):
         zip_path = os.path.join(self.test_dir, f"{project_name}.zip")
         
         logs = []
-        success, msg = self.service.execute(
+        result = self.service.execute(
             self.test_dir,
             {self.file1},
             self.filter,
@@ -36,9 +37,11 @@ class TestExportProjectService(unittest.TestCase):
             progress_val_cb=lambda v: None
         )
         
-        self.assertTrue(success)
-        self.assertIn("criados com sucesso!", msg)
-        self.assertIn("Perfil: AUDIT", msg)
+        self.assertIsInstance(result, ExportResult)
+        self.assertTrue(result.success)
+        self.assertIn("criados com sucesso!", result.message)
+        self.assertIn("Perfil: AUDIT", result.message)
+        self.assertEqual(result.zip_path, zip_path)
         
         # Verifica se ambos os relatórios e o zip foram gerados
         self.assertTrue(os.path.exists(named_txt))
@@ -49,6 +52,33 @@ class TestExportProjectService(unittest.TestCase):
         self.assertFalse(os.path.exists(named_txt + ".tmp"))
         self.assertFalse(os.path.exists(legacy_txt + ".tmp"))
         self.assertFalse(os.path.exists(zip_path + ".tmp"))
+
+    def test_service_emits_export_progress_contract(self):
+        events = []
+        result = self.service.execute(
+            self.test_dir,
+            {self.file1},
+            self.filter,
+            state_cb=lambda ev: events.append(ev)
+        )
+        self.assertTrue(result.success)
+        self.assertTrue(len(events) >= 3)
+        phases = [e.phase for e in events]
+        self.assertIn(Phase.REPORT, phases)
+        self.assertIn(Phase.ZIP, phases)
+        self.assertEqual(events[-1].phase, Phase.COMPLETED)
+        self.assertEqual(events[-1].percent, 100)
+
+    def test_service_handles_empty_zip_gracefully(self):
+        """Se nenhum arquivo for compactável, o serviço deve sinalizar que o ZIP não foi criado."""
+        result = self.service.execute(
+            self.test_dir,
+            set(),  # Nenhum arquivo selecionado
+            self.filter
+        )
+        self.assertTrue(result.success)
+        self.assertIsNone(result.zip_path)
+        self.assertIn("ZIP não gerado", result.message)
 
 if __name__ == '__main__':
     unittest.main()

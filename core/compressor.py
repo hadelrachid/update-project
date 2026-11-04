@@ -1,65 +1,75 @@
 import os
+import time
 import zipfile
-import shutil
-from typing import List, Callable
-from core.filters import FileFilter
+from typing import Set, Callable, Optional
+from core.contracts import FilePolicy
 
 class Compressor:
+    """Implementa CompressorProtocol para criar pacotes ZIP com integridade atômica."""
+    ALREADY_COMPRESSED_EXTS = {
+        '.zip', '.rar', '.7z', '.gz', '.tgz', '.bz2', '.xz', '.wpress',
+        '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico',
+        '.mp4', '.mkv', '.avi', '.mov', '.webm', '.mp3', '.ogg', '.flac',
+        '.woff', '.woff2', '.ttf', '.eot', '.pdf', '.swf', '.pyc', '.whl'
+    }
+
     def compress(
         self,
         root_path: str,
-        selected_paths: set,
-        file_filter: FileFilter,
+        selected_paths: Set[str],
+        file_filter: FilePolicy,
         output_zip_path: str,
-        progress_callback: Callable[[int, int, str], None] = None
-    ):
+        progress_callback: Optional[Callable[[int, int, str], None]] = None
+    ) -> bool:
         """
         Cria o arquivo ZIP de forma atômica e resiliente.
+        Retorna True se o arquivo foi criado com sucesso, ou False se nenhum arquivo foi compactado.
         """
-        # Passo 1: Filtrar arquivos válidos com base na lista de selecionados
         files_to_zip = []
+        prep_count = 0
         for root, dirs, files in os.walk(root_path):
             dirs[:] = [d for d in dirs if not file_filter.should_ignore_dir(d)]
             for file in files:
                 file_path = os.path.join(root, file)
+                prep_count += 1
                 
-                # Feedback de preparação
-                if progress_callback:
-                    progress_callback(0, 0, f"Preparando ZIP: {file}")
+                if progress_callback and (prep_count == 1 or prep_count % 50 == 0):
+                    progress_callback(0, 0, f"Preparando ZIP ({prep_count} verificados): {file}")
                 
-                # Guarda: Verifica exceções
                 if file_filter.should_ignore_file(file):
                     continue
                 
-                # Só compacta se o arquivo em si estiver na lista de selecionados.
                 if file_path in selected_paths:
-                    # Ignora arquivos temporários e o próprio arquivo ZIP de destino
                     if file_path.endswith('.tmp') or os.path.abspath(file_path) == os.path.abspath(output_zip_path):
                         continue
                     arcname = os.path.relpath(file_path, root_path)
                     files_to_zip.append((file_path, arcname))
         
         total_zip = len(files_to_zip)
-        zip_count = 0
-
         if total_zip == 0:
             if progress_callback:
                 progress_callback(0, 0, "Nenhum arquivo selecionado para compactação.")
-            return
+            return False
 
-        # Escrita Atômica: grava primeiro em um temporário ao lado do destino
         temp_zip_path = output_zip_path + ".tmp"
+        last_emit = 0.0
+        zip_count = 0
         
         try:
-            with zipfile.ZipFile(temp_zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            with zipfile.ZipFile(temp_zip_path, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as zipf:
                 for file_path, arcname in files_to_zip:
                     zip_count += 1
-                    if progress_callback:
+                    now = time.monotonic()
+                    if progress_callback and (zip_count == 1 or zip_count == total_zip or (now - last_emit) >= 0.035):
+                        last_emit = now
                         progress_callback(zip_count, total_zip, arcname)
-                    zipf.write(file_path, arcname)
+                    
+                    ext = os.path.splitext(file_path)[1].lower()
+                    compress_type = zipfile.ZIP_STORED if ext in self.ALREADY_COMPRESSED_EXTS else zipfile.ZIP_DEFLATED
+                    zipf.write(file_path, arcname, compress_type=compress_type)
 
-            # Substituição atômica: substitui o ZIP original apenas se a compactação foi 100% concluída
             os.replace(temp_zip_path, output_zip_path)
+            return True
             
         except Exception:
             if os.path.exists(temp_zip_path):

@@ -22,6 +22,8 @@ class TestFileFilter(unittest.TestCase):
         self.assertTrue(self.filter.should_ignore_file('.env'))
         self.assertTrue(self.filter.should_ignore_file('project.txt'))
         self.assertTrue(self.filter.should_ignore_file('cache.tmp'))
+        self.assertTrue(self.filter.should_ignore_file('backup-antigo.zip'))
+        self.assertTrue(self.filter.should_ignore_file('site-migration.wpress'))
         self.assertFalse(self.filter.should_ignore_file('main.py'))
         self.assertFalse(self.filter.should_ignore_file('index.php'))
 
@@ -48,10 +50,10 @@ class TestFileFilter(unittest.TestCase):
         self.assertFalse(filter_audit.should_ignore_file('test_user.py', is_test=True))
         self.assertTrue(filter_audit.should_ignore_dir('.git'))
 
-        # Perfil dist: IGNORA a pasta tests e arquivos de teste
+        # Perfil dist: IGNORA a pasta tests e arquivos de teste (tanto no should_ignore_file quanto no is_allowed_for_report)
         filter_dist = create_file_filter(profile="dist")
         self.assertTrue(filter_dist.should_ignore_dir('tests'))
-        self.assertTrue(filter_dist.should_ignore_file('test_user.py', is_test=True))
+        self.assertTrue(filter_dist.should_ignore_file('test_user.py'))
         self.assertTrue(filter_dist.should_ignore_dir('.git'))
 
 if __name__ == '__main__':

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QDir, Signal, QSortFilterProxyModel
 import fnmatch
 
-from config.settings import DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_FILES
+from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES, DIST_EXTRA_IGNORE_DIRS
 
 if getattr(sys, 'frozen', False):
     app_dir = os.path.dirname(sys.executable)
@@ -100,7 +100,6 @@ class IgnoreRulesWidget(QWidget):
         top_layout.addLayout(btn_top_layout)
         
         self.fs_model = CheckableFileSystemModel()
-        self.fs_model.setRootPath("")
         self.fs_model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot | QDir.Hidden)
         
         self.tree_view = QTreeView()
@@ -157,6 +156,7 @@ class IgnoreRulesWidget(QWidget):
         splitter.setStretchFactor(1, 1)
         main_layout.addWidget(splitter)
         
+        self._loading = False
         self.load_rules()
 
     def load_directory(self):
@@ -185,26 +185,37 @@ class IgnoreRulesWidget(QWidget):
             self.tree_view.viewport().update()
 
     def load_rules(self):
+        self._loading = True
         for rw, txt, chk in self.ignore_rows:
             rw.deleteLater()
         self.ignore_rows.clear()
 
         rules_to_load = []
+        default_patterns = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES
+        dist_extra_lower = {d.lower() for d in DIST_EXTRA_IGNORE_DIRS}
         if os.path.exists(CONFIG_FILE):
             try:
                 with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                    rules_to_load = data.get("rules", [])
+                    raw_rules = data.get("rules", [])
+                    rules_to_load = [r for r in raw_rules if r.get("pattern", "").lower() not in dist_extra_lower]
+                existing_patterns = {r.get("pattern", "").lower() for r in rules_to_load}
+                for d in default_patterns:
+                    if d.lower() not in existing_patterns:
+                        rules_to_load.append({"pattern": d, "active": True})
             except Exception:
-                rules_to_load = [{"pattern": d, "active": True} for d in (DEFAULT_IGNORE_DIRS + DEFAULT_IGNORE_FILES)]
+                rules_to_load = [{"pattern": d, "active": True} for d in default_patterns]
         else:
-            rules_to_load = [{"pattern": d, "active": True} for d in (DEFAULT_IGNORE_DIRS + DEFAULT_IGNORE_FILES)]
+            rules_to_load = [{"pattern": d, "active": True} for d in default_patterns]
 
         for rule in rules_to_load:
             self.add_exception_row(rule["pattern"], rule["active"])
 
         if not rules_to_load:
             self.add_exception_row("", True)
+            
+        self._loading = False
+        self._update_proxy_filters()
 
     def save_rules(self):
         rules = []
@@ -259,6 +270,8 @@ class IgnoreRulesWidget(QWidget):
                 break
 
     def _update_proxy_filters(self):
+        if getattr(self, '_loading', False):
+            return
         if hasattr(self, 'proxy_model'):
             self.proxy_model.set_ignore_patterns(self.get_ignore_patterns())
 

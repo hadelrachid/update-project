@@ -1,25 +1,38 @@
-/* ====================================================================== */
+/* ============================================================================ */
 /* PROJETO: update-project
-/* DATA DE GERAÇÃO: 2026-10-28 19:31:08
-/* TOTAL DE ARQUIVOS CONSOLIDADOS: 20
-/* FERRAMENTA: Update-Project (Codebase Context Packer)
-/* FINALIDADE: Auditoria de código, revisão estática e contexto para IAs (LLMs)
-/* ====================================================================== */
+/* DATA DE GERAÇÃO: 2026-11-03 23:19:46
+/* PERFIL DE EXPORTAÇÃO: AUDIT
+/* TOTAL DE ARQUIVOS CONSOLIDADOS: 32
+/* FERRAMENTA: Update-Project v1.2.0 (Codebase Context Packer & Auditor)
+/* FINALIDADE: Auditoria de código, revisão estática e contexto integral para IAs
+/* ---------------------------------------------------------------------------- */
+/* DIRETRIZES DE AUDITORIA PARA MODELOS DE IA (LLMs):
+/* 1. Analise exclusivamente as evidências presentes neste contexto consolidado.
+/* 2. Diferencie fatos comprovados no código de inferências ou suposições.
+/* 3. Se faltar contexto para confirmar uma tese, declare explicitamente a limitação.
+/* 4. Cite sempre os caminhos de arquivos e símbolos ao sustentar cada apontamento.
+/* ============================================================================ */
 
-/* ---------------------------------------------------------------------- */
-/* ESTRUTURA DO PROJETO (ÁRVORE DE ARQUIVOS)
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
+/* ESTRUTURA DO PROJETO (ÁRVORE HIERÁRQUICA DE ARQUIVOS)
+/* ---------------------------------------------------------------------------- */
 
 📦 update-project/
 ├── 📁 .github/
 │   └── 📁 workflows/
 │       └── ⚙️ tests.yml
+├── 📁 auditoria/
+│   ├── 📝 ChatGPT.txt
+│   ├── 📝 Claude.txt
+│   └── 📝 DeepSeek.txt
 ├── 📁 config/
 │   ├── 🐍 __init__.py
+│   ├── 🐍 profiles.py
 │   └── 🐍 settings.py
 ├── 📁 core/
 │   ├── 🐍 __init__.py
 │   ├── 🐍 compressor.py
+│   ├── 🐍 contracts.py
 │   ├── 🐍 filters.py
 │   ├── 🐍 models.py
 │   ├── 🐍 report.py
@@ -32,6 +45,14 @@
 │   ├── 🐍 main_window.py
 │   ├── 🐍 theme.py
 │   └── 🐍 workers.py
+├── 📁 tests/
+│   ├── 🐍 __init__.py
+│   ├── 🐍 test_compressor.py
+│   ├── 🐍 test_filters.py
+│   ├── 🐍 test_parity.py
+│   ├── 🐍 test_report_generator.py
+│   ├── 🐍 test_services.py
+│   └── 🐍 test_tree_formatter.py
 ├── 📄 .gitignore
 ├── 📄 icon.ico
 ├── 📄 LICENSE
@@ -41,13 +62,13 @@
 ├── 📄 UpdateProject.spec
 └── 🐍 version.py
 
-/* ====================================================================== */
-/* CONTEÚDO DOS ARQUIVOS DO PROJETO
-/* ====================================================================== */
+/* ============================================================================ */
+/* CONTEÚDO DOS ARQUIVOS CONSOLIDADOS DO PROJETO
+/* ============================================================================ */
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/.github/workflows/tests.yml
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 name: Tests
 
@@ -81,271 +102,2081 @@ jobs:
 
     - name: Run Unit Tests
       run: |
-        python -m unittest discover -s tests
+        python -m unittest discover -s tests -t .
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/README.md
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 # Update-Project 📦🔍
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.0.0)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
-A Python utility and desktop GUI tool designed to aggregate entire codebases into structured context files for AI audits, LLM code reviews, and clean distribution archives.
+Ferramenta desenvolvida para resolver uma dor real no dia a dia com desenvolvimento de software: **empacotar e documentar projetos inteiros de forma rápida, estruturada e limpa**, seja para revisão de código, auditorias de arquitetura com IAs ou geração de arquivos de distribuição.
+
+Disponível tanto como aplicativo desktop com interface gráfica moderna em modo escuro (PySide6) quanto como utilitário CLI para terminal e automações.
 
 ---
 
-[🇧🇷 Ler em Português](#-visão-geral-em-português) | [🇺🇸 English Overview](#-english-overview)
+## 🎯 Por que criei o Update-Project?
+
+Quando precisamos analisar um projeto com ferramentas modernas de revisão ou modelos de IA (ChatGPT, Claude, DeepSeek, etc.), o fluxo tradicional de copiar e colar arquivos espalhados gera perda de contexto, análises incompletas e muita perda de tempo.
+
+O **Update-Project** resolve isso de forma simples:
+1. **Gera um arquivo de contexto único e organizado (`{projeto}.txt`)**: Monta um sumário com a árvore completa de pastas e o código-fonte de cada arquivo demarcado com clareza.
+2. **Cria um pacote `.zip` limpo e otimizado**: Compacta apenas os arquivos que importam, ignorando lixo, caches e dependências pesadas (`node_modules`, `vendor`, `.git`, `.venv`, etc.).
 
 ---
 
-## 🇺🇸 English Overview
+## 🚀 Principais Melhorias Recentes (v1.2.0)
 
-### The Problem
-When working with Large Language Models (ChatGPT, Claude, Gemini, DeepSeek, etc.) on medium-to-large projects, AI models frequently suffer from **context fragmentation**. Because they cannot inspect hundreds of scattered files simultaneously without losing attention, code audits often lead to hallucinations, false assumptions, or missed architectural contracts.
-
-### The Solution
-**Update-Project** scans your project, applies clean exclusion rules (ignoring vendor folders, cache, and build artifacts), and generates:
-1. **A Structured Context File (`{project_name}.txt` and `project.txt`)**: Contains the complete directory tree followed by the full source code of each file, cleanly demarcated with file path headers.
-2. **A Clean Project Archive (`{project_name}.zip`)**: A ready-to-deploy zip archive containing only valid source files.
-
-You can then attach `{project_name}.txt` directly to any AI tool to perform complete, zero-hallucination code audits and architectural reviews.
+- **Alta performance em projetos grandes (WordPress, monorepos e pastas com milhares de arquivos):**
+  - **Varredura fluida**: Árvore montada em bloco na memória com atualização suave a 30 FPS na interface, sem travar nem congelar a janela.
+  - **Compressão seletiva inteligente**: Arquivos de mídia que já possuem compressão própria (imagens, fontes, áudios) são gravados diretamente no ZIP sem desperdiçar processamento da CPU, acelerando a compactação em até 10x.
+- **Filtros e proteção contra loops de backup**: Ignora automaticamente arquivos de backup aninhados (`.zip`, `.rar`, `.wpress`, etc.) para evitar arquivos gigantes redundantes.
+- **Paridade rigorosa entre CLI e GUI**: Os mesmos filtros e regras funcionam com exata fidelidade no terminal ou na interface gráfica.
+- **Perfis de Exportação:**
+  - **`audit` (Padrão)**: Preserva testes, contratos e documentações técnicas para uma visão completa do projeto.
+  - **`dist`**: Modo enxuto para deploy e entrega, removendo testes e arquivos internos.
+- **Gravação atômica e segura**: Arquivos são gerados primeiro em temporários (`.tmp`) e substituídos de forma atômica no disco, evitando arquivos corrompidos se a operação for interrompida.
+- **Arquitetura modular e testada**: Código organizado em camadas com contratos formais (`Protocol`) e suíte com 16 testes automatizados.
 
 ---
 
-### 🚀 Getting Started
+## 💻 Como Usar
 
-#### Requirements
+### 1. Pré-requisitos
 - Python 3.10+
-- Dependencies listed in `requirements.txt` (PySide6 for GUI mode)
-
+- Dependências instaladas:
 ```bash
-# 1. Clone repository
 git clone https://github.com/hadelrachid/update-project.git
 cd update-project
-
-# 2. Install dependencies
 pip install -r requirements.txt
 ```
 
-#### Usage Modes
-
-**1. Graphical Interface (GUI Mode):**
-Simply run without arguments to open the desktop application:
+### 2. Interface Gráfica (Modo Desktop)
+Basta iniciar o programa sem argumentos:
 ```bash
 python main.py
 ```
-Select your project folder, pick or exclude files using the tree view, and click **Processar**.
+- Clique em **Abrir Pasta do Projeto...** para selecionar seu diretório.
+- Escolha o perfil (**Auditoria** ou **Distribuição Enxuta**).
+- Se quiser, adicione ou remova regras personalizadas na aba **Regras de Exceção**.
+- Clique em **Gerar Contexto (.txt) e Compactar (.zip)**.
 
-**2. Command Line Interface (CLI Mode):**
-Process any project directly from the terminal without opening a window:
+### 3. Linha de Comando (Modo CLI)
+Ideal para scripts, terminal e esteiras de automação:
 ```bash
-python main.py /path/to/your/project
-```
+# Perfil completo com testes e documentação
+python main.py "C:\caminho\do\seu\projeto" --profile audit
 
-Check the version anytime:
-```bash
+# Perfil enxuto para entrega
+python main.py "C:\caminho\do\seu\projeto" --profile dist
+
+# Verificar versão
 python main.py --version
 ```
 
 ---
 
-### 🧪 Running Tests
+## 🧪 Testes Automatizados
 
-To run the automated test suite locally:
-
+Para rodar a suíte de testes unitários:
 ```bash
-python -m unittest discover -s tests
-```
-
----
-
-### 🤖 How to Audit Codebases with AI using the Output
-
-1. Run **Update-Project** on your codebase.
-2. Locate the generated `{project_name}.txt` in your project folder.
-3. Attach `{project_name}.txt` to your preferred AI model (Claude, ChatGPT, Gemini, etc.).
-4. Use a structured audit prompt such as:
-   ```text
-   You are a senior software architect. Analyze the attached consolidated codebase context file.
-   Verify:
-   1. Consistency of interface contracts and dependency injection.
-   2. Input validation, sanitization, and potential security vulnerabilities.
-   3. Adherence to Clean Architecture and test coverage.
-   Provide a strict, professional technical audit report.
-   ```
-
----
-
-<br>
-
-## 🇧🇷 Visão Geral em Português
-
-### O Problema
-Ao auditar ou refatorar projetos com modelos de Inteligência Artificial (ChatGPT, Claude, Gemini, DeepSeek), as IAs frequentemente sofrem de **amnésia de contexto** em projetos com dezenas ou centenas de arquivos separados, gerando análises superficiais ou suposições incorretas.
-
-### A Solução
-O **Update-Project** escaneia o repositório, aplica filtros de exclusão inteligentes (ignorando pastas de build, cache e dependências externas) e gera:
-1. **Arquivo Estruturado de Contexto (`{project_name}.txt` e `project.txt`)**: Reúne a árvore de arquivos e o código-fonte integral de cada componente com separadores bem definidos.
-2. **Arquivo ZIP de Distribuição (`{project_name}.zip`)**: Pacote limpo contendo apenas os arquivos de código válidos.
-
-Com isso, você pode anexar o arquivo consolidado em qualquer IA e obter uma auditoria completa com contexto global da arquitetura.
-
----
-
-### 🚀 Instalação e Execução
-
-```bash
-# Instalar dependências
-pip install -r requirements.txt
-
-# Executar com interface gráfica (GUI)
-python main.py
-
-# Executar via linha de comando (CLI)
-python main.py "C:\caminho\do\seu\projeto"
-
-# Executar testes automatizados
-python -m unittest discover -s tests
+python -m unittest discover -s tests -v
 ```
 
 ---
 
 ## 📄 Licença
 
-Distribuído sob a licença [MIT](LICENSE).
+Distribuído sob a licença [MIT](LICENSE). Fique à vontade para usar, contribuir e adaptar para seus fluxos de trabalho.
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/auditoria/ChatGPT.txt
+/* ---------------------------------------------------------------------------- */
+
+Auditoria arquitetural — Update-Project v1.1.0
+Vou tratar esta análise como uma auditoria técnica de arquitetura, contratos, interfaces, SOLID, injeção de dependências, acoplamento e coesão, e não simplesmente como uma revisão de estilo Python.
+
+O objetivo é identificar problemas que possam comprometer a evolução do projeto e, principalmente, produzir instruções técnicas que você possa entregar diretamente à Gemini no Antigravity.
+
+Código-fonte recebido
+ Auditoria estática
+
+1. Diagnóstico preliminar
+Já identifiquei alguns pontos que merecem atenção:
+1. A injeção de dependências existe, mas ainda está baseada em classes concretas.
+2. Há acoplamento entre a camada de interface gráfica e a implementação dos serviços.
+3. O sistema de filtros possui regras que podem produzir comportamentos diferentes entre scanner, relatório e compactador.
+4. Os contratos de eventos de progresso existem, mas ainda há sinais de comunicação pouco uniforme.
+5. A atomicidade dos arquivos é implementada, mas não significa que toda a operação de exportação seja transacional.
+6. Existem responsabilidades que podem ser melhor separadas.
+Uma observação importante: não vou atribuir 100% de conformidade SOLID simplesmente porque existem classes, métodos separados e injeção de dependências. SOLID precisa ser avaliado pelo comportamento das abstrações e pelas dependências reais entre os módulos.
+2. Auditoria dos princípios SOLID
+Classificação baseada na implementação apresentada, não em métricas automatizadas.
+Princípio	Avaliação	Diagnóstico
+S — SRP	Parcial	Algumas classes acumulam responsabilidades.
+O — OCP	Parcial	Extensões de comportamento exigem alterações em classes existentes.
+L — LSP	Não comprovado	Não há hierarquia de abstrações de domínio suficiente para validar substituibilidade.
+I — ISP	Insuficiente	Não foram identificadas interfaces de domínio segregadas.
+D — DIP	Insuficiente	Serviços dependem diretamente de implementações concretas.
+
+Minha avaliação geral: a arquitetura apresenta uma boa separação inicial por módulos, mas ainda não pode ser considerada uma arquitetura SOLID plenamente implementada.
+
+Vamos aos problemas concretos.
+3. Problemas encontrados — por gravidade
+CRÍTICO 01
+ A interface gráfica compromete a paridade dos filtros
+Arquivos:
+- config/settings.py — DEFAULT_IGNORE_DIRS, DIST_EXTRA_IGNORE_DIRS.
+- gui/ignore_rules_widget.py — load_rules() e get_ignore_patterns().
+- gui/main_window.py — _start_scan() e process_project().
+- main.py — run_cli().
+Este é um problema funcional comprovável.
+
+Observe:
+
+Em config/settings.py, temos:
+DEFAULT_IGNORE_DIRS = COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS
+
+
+
+E DIST_EXTRA_IGNORE_DIRS contém:
+['tests', 'auditoria', 'wiki', 'docs']
+
+
+
+Agora observe o comportamento de IgnoreRulesWidget.load_rules():
+default_patterns = DEFAULT_IGNORE_DIRS + DEFAULT_IGNORE_FILES
+
+
+
+Essas regras são carregadas como ativas.
+
+Depois, get_ignore_patterns() devolve todas as regras ativas.
+
+Finalmente, a GUI envia essas regras para:
+create_file_filter(    profile=profile,    custom_ignore_patterns=ignore_patterns,    root_path=self.root_path)
+
+
+
+O problema é que as regras específicas do perfil dist estão sendo reaplicadas como exceções personalizadas, inclusive quando o usuário seleciona audit.
+
+O CLI, por sua vez, utiliza:
+custom_ignore_patterns=[]
+
+
+
+Falha de paridade comprovável
+Exemplo prático:
+Situação	CLI audit	GUI audit
+Diretório tests/	Mantém	Ignora
+Diretório docs/	Mantém	Ignora
+Diretório wiki/	Mantém	Ignora
+Diretório auditoria/	Mantém	Ignora
+
+Isso contradiz a promessa de paridade entre CLI e GUI apresentada no README.
+
+Como corrigir:
+
+A interface de exceções deve trabalhar exclusivamente com regras personalizadas do usuário. As regras de perfil devem permanecer sob responsabilidade do FileFilter.
+
+Exemplo conceitual:
+class IgnoreRulesWidget(QWidget):    def get_custom_ignore_patterns(self) -> list[str]:        """        Retorna exclusivamente as regras personalizadas        configuradas pelo usuário.        """        ...
+
+
+
+A composição das regras padrão deve ocorrer somente em create_file_filter().
+
+Também é necessário separar a persistência das configurações da interface gráfica, como veremos na análise de SRP.
+CRÍTICO 02
+ Não existem abstrações reais para os serviços
+Arquivos:
+- core/services.py
+- core/report.py
+- core/compressor.py
+- core/scanner.py
+- gui/main_window.py
+- gui/workers.py
+Observe:
+class ExportProjectService:    def __init__(        self,        report_generator: ReportGenerator,        compressor: Compressor    ):        self.report_generator = report_generator        self.compressor = compressor
+
+
+
+Existe injeção de dependências, mas há uma distinção fundamental:
+
+Injeção de dependências não significa automaticamente inversão de dependências.
+
+O serviço recebe objetos pelo construtor, mas continua conhecendo suas classes concretas.
+
+Imagine que amanhã você queira substituir o compactador ZIP por:
+- Um compactador 7z.
+- Um exportador TAR.
+- Um serviço de armazenamento remoto.
+- Um compactador simulado para testes.
+Atualmente, a arquitetura não estabelece contratos abstratos para essas implementações.
+
+Minha recomendação: utilizar Protocol do Python.
+
+Exemplo de implementação:
+
+Arquivo novo: core/contracts.py
+from typing import Protocol, Callableclass ReportGeneratorProtocol(Protocol):    def generate(        self,        root_path: str,        selected_paths: set,        file_filter,        output_file: str,        progress_callback: Callable | None = None    ) -> dict:        ...class CompressorProtocol(Protocol):    def compress(        self,        root_path: str,        selected_paths: set,        file_filter,        output_zip_path: str,        progress_callback: Callable | None = None    ) -> None:        ...
+
+
+
+Agora o serviço passa a depender dos contratos:
+class ExportProjectService:    def __init__(        self,        report_generator: ReportGeneratorProtocol,        compressor: CompressorProtocol    ):        self.report_generator = report_generator        self.compressor = compressor
+
+
+
+Observe a diferença:
+- Antes: o serviço conhecia o implementador.
+- Depois: o serviço conhece o contrato.
+- As implementações concretas satisfazem o contrato.
+Isso representa uma aplicação muito mais consistente do DIP.
+
+Importante: Protocol permite tipagem estrutural. Não é necessário herdar explicitamente dessas interfaces.
+CRÍTICO 03
+ Os contratos de eventos não são realmente imutáveis
+Arquivo: core/models.py.
+
+Você documentou:
+@dataclassclass ScanProgressEvent:
+
+
+
+E:
+@dataclassclass ExportProgressEvent:
+
+
+
+Os comentários afirmam que os contratos são imutáveis.
+
+Entretanto, @dataclass sem frozen=True permite alterações nos atributos.
+
+Exemplo:
+event.percent = 100event.phase = "ERROR"
+
+
+
+Isso é permitido atualmente.
+
+A correção é simples:
+@dataclass(frozen=True, slots=True)class ScanProgressEvent:    total_dirs: int    total_files: int    current_item: str    phase: str = "SCANNING"
+
+
+
+E:
+@dataclass(frozen=True, slots=True)class ExportProgressEvent:    phase: str    current: int    total: int    percent: int    current_item: str    message: str
+
+
+
+Assim, o contrato passa a respeitar a imutabilidade prometida.
+
+Outra melhoria: validar os valores possíveis de phase, por exemplo, utilizando Enum ou StrEnum, e garantir que percent esteja entre 0 e 100.
+CRÍTICO 04
+ Há uma inconsistência no contrato de conclusão dos Workers
+Arquivo: gui/workers.py.
+
+Atualmente:
+class ScanWorker(QThread):    progress = Signal(str)    scan_state = Signal(object)    finished = Signal(object)
+
+
+
+E:
+class ProcessWorker(QThread):    finished = Signal(bool, str)
+
+
+
+QThread já possui um sinal de ciclo de vida chamado finished.
+
+Reutilizar esse nome com assinaturas diferentes torna a comunicação ambígua e pode gerar conflitos com o sinal herdado e com consumidores que esperam o encerramento normal da thread.
+
+Minha recomendação é separar explicitamente os eventos de negócio:
+class ScanWorker(QThread):    progress_updated = Signal(object)    scan_completed = Signal(object)    scan_failed = Signal(str)
+
+
+
+class ProcessWorker(QThread):    export_progress = Signal(object)    export_completed = Signal(object)    export_failed = Signal(str)
+
+
+
+O sinal nativo QThread.finished deve continuar reservado ao ciclo de vida da thread.
+
+Também há outro problema: MainWindow não conecta export_state, embora ProcessWorker emita esse evento estruturado.
+
+Na prática, o contrato estruturado é emitido, mas a interface consome os sinais primitivos progress_text e progress_value.
+
+Minha sugestão é padronizar a comunicação utilizando os objetos de evento, em vez de manter três canais redundantes para a mesma informação.
+CRÍTICO 05
+ O sucesso da exportação pode ser informado incorretamente
+Arquivos: core/compressor.py e core/services.py.
+
+No compactador:
+if total_zip == 0:    if progress_callback:        progress_callback(            0, 0,            "Nenhum arquivo selecionado para compactação."        )    return
+
+
+
+O método retorna normalmente, mesmo sem produzir um ZIP.
+
+Entretanto, ExportProjectService.execute() continua:
+self.compressor.compress(...)emit_state(    "COMPLETED",    1,    1,    100,    "",    "[100% | Concluído] Sincronização e empacotamento finalizados com sucesso!")
+
+
+
+E devolve:
+return True, msg
+
+
+
+Portanto, o sistema pode informar que criou o ZIP quando nenhum arquivo foi compactado.
+
+Correção arquitetural:
+
+O compactador deve retornar um resultado explícito, ou lançar uma exceção de domínio quando a operação não puder cumprir o contrato.
+
+Por exemplo:
+@dataclass(frozen=True)class CompressionResult:    output_path: str    files_compressed: int    success: bool
+
+
+
+O serviço deverá verificar o resultado antes de declarar a conclusão.
+
+Também é necessário decidir se um ZIP vazio é um resultado válido. Caso seja, deve ser criado um arquivo ZIP válido, e não simplesmente retornar sem produzir arquivo algum.
+
+4. SRP — Responsabilidade única
+Aqui encontramos oportunidades importantes de refatoração.
+MainWindow está acumulando responsabilidades
+Arquivo: gui/main_window.py.
+
+Atualmente, a classe:
+- Constrói componentes gráficos.
+- Gerencia seleção de arquivos.
+- Constrói filtros.
+- Instancia serviços concretos.
+- Coordena Workers.
+- Gerencia estados de processamento.
+- Faz a composição das dependências.
+Isso é muita responsabilidade para uma janela principal.
+
+Uma arquitetura melhor seria:
+MainWindow
+
+Responsável pela apresentação e interação com o usuário
+
+
+Application Controller
+
+Coordena os casos de uso e o estado da aplicação
+
+
+Scanner Service
+Varredura
+
+Export Service
+Exportação
+
+Filter Policy
+Regras de seleção
+
+Settings Repository
+Persistência
+
+
+
+A janela não deveria conhecer detalhes de como os serviços são construídos.
+IgnoreRulesWidget também viola SRP
+Arquivo: gui/ignore_rules_widget.py.
+
+A classe cuida tanto da interface gráfica quanto da leitura e gravação do arquivo JSON.
+
+Veja:
+CONFIG_FILE = os.path.join(app_dir, "ignore_rules.json")
+
+
+
+E os métodos:
+load_rules()save_rules()
+
+
+
+Recomendo criar:
+core/
+    contracts.py
+
+infrastructure/
+    json_ignore_rules_repository.py
+
+gui/
+    ignore_rules_widget.py
+
+
+O repositório seria responsável por:
+class JsonIgnoreRulesRepository:    def load(self):        ...    def save(self, rules):        ...
+
+
+
+A interface apenas solicita a leitura e a gravação através de um contrato.
+
+Isso permite trocar JSON por SQLite, TOML ou outro mecanismo sem modificar o Widget.
+ReportGenerator também merece separação
+Arquivo: core/report.py.
+
+Ele executa:
+1. Montagem da árvore textual.
+2. Seleção dos arquivos.
+3. Leitura do conteúdo.
+4. Formatação do manifesto.
+5. Geração do relatório.
+6. Gerenciamento de arquivos temporários.
+7. Tratamento de erros de leitura.
+Sugestão:
+- TreeFormatter: formatação da árvore.
+- ReportRenderer: montagem do conteúdo textual.
+- ReportWriter: persistência atômica.
+- ReportGenerator: coordenação da geração.
+Não é necessário criar classes para cada pequena operação. A separação deve acontecer quando houver uma responsabilidade que possa evoluir independentemente.
+
+5. OCP — Aberto para extensão, fechado para modificação
+O sistema já possui alguma extensibilidade, especialmente nos perfis de exportação.
+
+Entretanto, existem oportunidades de melhoria.
+
+Por exemplo, Compressor contém uma lista fixa:
+ALREADY_COMPRESSED_EXTS = {    '.zip', '.rar', '.7z', '.gz',    '.png', '.jpg', '.pdf'}
+
+
+
+E FileFilter concentra as regras de filtragem.
+
+Se você adicionar um novo perfil, um novo formato de exportação ou uma política de exclusão, provavelmente precisará alterar essas implementações.
+
+Uma solução é utilizar políticas configuráveis.
+
+Exemplo:
+class CompressionPolicy(Protocol):    def compression_type_for(self, path: Path):        ...
+
+
+
+Uma implementação:
+class DefaultCompressionPolicy:    def compression_type_for(self, path: Path):        if path.suffix.lower() in ALREADY_COMPRESSED_EXTS:            return ZIP_STORED        return ZIP_DEFLATED
+
+
+
+O compactador passa a depender dessa política, em vez de manter toda a decisão internamente.
+
+O mesmo raciocínio pode ser aplicado às regras de perfis.
+
+6. LSP e ISP — O que falta para comprovar
+Esses dois princípios merecem uma distinção.
+
+LSP — Liskov Substitution Principle
+
+Não encontrei uma arquitetura de interfaces de domínio e implementações alternativas suficiente para demonstrar que uma implementação pode substituir outra sem alterar o comportamento esperado.
+
+Isso não significa que exista uma violação comprovada de LSP. Significa que o projeto ainda não fornece evidências suficientes para validar esse princípio.
+
+ISP — Interface Segregation Principle
+
+O problema é mais evidente: não há interfaces de domínio segregadas.
+
+Sugiro evitar uma interface gigantesca, como:
+class ProjectManagerProtocol(Protocol):    def scan(self): ...    def filter(self): ...    def generate_report(self): ...    def compress(self): ...    def save_settings(self): ...    def update_gui(self): ...
+
+
+
+Isso seria apenas transferir o problema de acoplamento para uma interface.
+
+Prefira contratos pequenos e especializados:
+class ScannerProtocol(Protocol):    def scan(self, ...) -> FileNode: ...class ReportGeneratorProtocol(Protocol):    def generate(self, ...) -> ReportResult: ...class CompressorProtocol(Protocol):    def compress(self, ...) -> CompressionResult: ...class IgnoreRulesRepositoryProtocol(Protocol):    def load(self): ...    def save(self, rules): ...
+
+
+
+Cada consumidor recebe somente aquilo de que realmente precisa.
+
+7. Outros problemas técnicos que merecem correção
+Além dos princípios SOLID, encontrei problemas de consistência e robustez.
+Prioridade	Arquivo / símbolo	Problema
+Alta	core/scanner.py — _build_tree()	Não trata ciclos de links simbólicos.
+Alta	core/scanner.py — _build_tree()	Captura somente PermissionError ao listar diretórios.
+Alta	core/report.py — generate()	Registra erros de leitura, mas não impede que a exportação seja declarada bem-sucedida.
+Alta	core/services.py — execute()	Pode declarar sucesso sem ZIP produzido.
+Alta	gui/main_window.py — _on_scan_finished()	Habilita a exportação mesmo quando o Worker devolve None por erro.
+Média	core/filters.py — is_allowed_for_report()	Verifica extensões com diferenciação entre maiúsculas e minúsculas.
+Média	core/filters.py — should_ignore_file()	Algumas regras de nomes exatos também são sensíveis a maiúsculas e minúsculas.
+Média	core/report.py — generate()	O número de arquivos consolidados não representa necessariamente o número de arquivos lidos com sucesso.
+Média	core/tree_formatter.py — get_tree_string()	Utiliza o mesmo callback de progresso da leitura do relatório, embora tenha outra semântica de contagem.
+Média	main.py — run_cli()	Executa uma varredura e depois percorre novamente o projeto com os.walk().
+
+7.1. Problema com links simbólicos
+Em core/scanner.py:
+is_dir = os.path.isdir(full_path)
+
+
+
+Esse método reconhece links simbólicos que apontam para diretórios.
+
+Imagine:
+projeto/
+    documentos/
+    link -> projeto/
+
+
+O scanner pode entrar em link, encontrar novamente o próprio projeto e continuar recursivamente.
+
+Isso pode gerar recursão infinita.
+
+Melhoria: estabelecer uma política explícita de links simbólicos, preferencialmente não os seguir por padrão. Se houver suporte a segui-los, implementar detecção de ciclos por identidade do diretório (device/inode, quando disponível) e caminhos já visitados.
+7.2. Erros de leitura não devem desaparecer dentro de uma exportação aparentemente bem-sucedida
+Em ReportGenerator.generate():
+except Exception as e:    read_errors.append((relative_path, str(e)))    f_out.write(        f"// [Erro de leitura no arquivo: {e}]\n\n"    )
+
+
+
+Registrar o erro é positivo.
+
+O problema é que, posteriormente, ExportProjectService.execute() não verifica report_meta["read_errors"].
+
+Consequentemente, o serviço pode declarar sucesso mesmo que determinados arquivos não tenham sido incorporados corretamente.
+
+Minha recomendação:
+- Diferenciar exportação completa de exportação parcial.
+- Apresentar quantidade de arquivos lidos e quantidade de falhas.
+- Permitir que a política da aplicação determine se uma falha de leitura interrompe a operação.
+7.3. O progresso está utilizando contratos semanticamente diferentes
+Em TreeFormatter.get_tree_string():
+progress_callback(1, 2, f"Formatando árvore: {name}")
+
+
+
+Entretanto, esse mesmo callback é interpretado por ReportGenerator.generate() como progresso de leitura de arquivos.
+
+Assim, formatar a árvore pode produzir uma porcentagem de progresso que não corresponde à quantidade de arquivos efetivamente processados.
+
+Solução: utilizar eventos específicos para cada fase ou um contrato único de progresso com fase, operação, total e percentual claramente definidos.
+7.4. A extensão do arquivo é tratada de maneira inconsistente
+Em core/filters.py:
+if not filepath.endswith(self.allowed_extensions):    return False
+
+
+
+Um arquivo INDEX.PHP pode ser rejeitado, embora index.php seja aceito.
+
+Correção:
+extension = os.path.splitext(filepath)[1].lower()if extension not in self.allowed_extensions:    return False
+
+
+
+Também recomendo normalizar os nomes das regras de exclusão, tanto para arquivos quanto para diretórios.
+7.5. Atomicidade não significa transação completa
+O projeto utiliza corretamente a ideia de arquivos temporários e os.replace() em diversos pontos.
+
+Entretanto, a operação completa envolve:
+1. Gerar o relatório principal.
+2. Sincronizar project.txt.
+3. Gerar o ZIP.
+Se a terceira operação falhar, os relatórios já terão sido substituídos.
+
+Portanto, a operação completa pode deixar artefatos de versões diferentes.
+
+A solução mais robusta é preparar todos os artefatos em uma área temporária e só depois realizar a publicação, com uma estratégia explícita de rollback ou recuperação em caso de falha.
+
+É importante não prometer atomicidade global: substituir vários arquivos individualmente não constitui uma transação atômica de múltiplos arquivos.
+
+8. Injeção de dependências: como deveria funcionar
+Quero destacar algo importante para a evolução do seu projeto.
+
+Você já começou a utilizar injeção de dependências:
+report_generator = ReportGenerator()compressor = Compressor()export_service = ExportProjectService(    report_generator,    compressor)
+
+
+
+Isso é positivo.
+
+Mas existe um problema: MainWindow ainda conhece os detalhes de construção dos serviços.
+
+Minha recomendação é criar um Composition Root.
+
+Por exemplo:
+update-project/
+│
+├── core/
+│   ├── contracts.py
+│   ├── models.py
+│   ├── scanner.py
+│   ├── filters.py
+│   └── services.py
+│
+├── infrastructure/
+│   ├── report_generator.py
+│   ├── zip_compressor.py
+│   ├── json_ignore_rules_repository.py
+│   └── filesystem.py
+│
+├── application/
+│   ├── container.py
+│   ├── scan_project.py
+│   └── export_project.py
+│
+├── gui/
+│   ├── main_window.py
+│   └── workers.py
+│
+└── main.py
+
+
+Exemplo de composição:
+def build_export_service():    report_generator = ReportGenerator()    compressor = Compressor()    return ExportProjectService(        report_generator=report_generator,        compressor=compressor    )
+
+
+
+Essa função é apenas um exemplo inicial. Na versão definitiva, as implementações devem ser injetadas pelos contratos definidos em core/contracts.py.
+
+O MainWindow receberia o serviço pronto:
+class MainWindow(QMainWindow):    def __init__(self, export_service, scanner_factory):        super().__init__()        self.export_service = export_service        self.scanner_factory = scanner_factory
+
+
+
+Dessa forma:
+- A GUI não precisa conhecer ReportGenerator.
+- A GUI não precisa conhecer Compressor.
+- A GUI não precisa construir o serviço.
+- Os Workers recebem os componentes necessários.
+- Os testes podem injetar implementações falsas (fakes) ou simuladas (mocks).
+Essa é a diferença entre simplesmente utilizar DI e construir uma arquitetura realmente orientada a abstrações.
+
+9. Testes automatizados: uma lacuna importante
+O manifesto contém 20 arquivos, mas a árvore apresentada não possui diretório tests/.
+
+Entretanto, .github/workflows/tests.yml executa:
+python -m unittest discover -s tests -t .
+
+
+Portanto, neste snapshot, não há evidência da suíte de testes necessária para validar os contratos. Se o diretório realmente não existir no repositório, a etapa de CI deverá falhar.
+
+Recomendo criar testes específicos para cada contrato.
+Componente	Testes necessários
+FileFilter	Regras padrão, personalizadas, audit e dist
+Scanner	Diretórios, permissões, links simbólicos e eventos
+ReportGenerator	Arquivos válidos, falhas de leitura e escrita atômica
+Compressor	ZIP vazio, ZIP válido, falhas e substituição
+ExportProjectService	Sucesso, falhas parciais e sincronização
+IgnoreRulesRepository	Persistência, recuperação e JSON inválido
+ScanWorker	Conclusão, erro e encerramento da thread
+ProcessWorker	Eventos, falhas e conclusão
+
+Também sugiro testes de arquitetura:
+- O núcleo não deve importar módulos da GUI.
+- Os serviços de aplicação não devem depender de implementações concretas de infraestrutura.
+- Implementações alternativas devem satisfazer os contratos.
+- CLI e GUI devem produzir os mesmos resultados de filtragem para as mesmas configurações.
+- Os eventos imutáveis não podem ser alterados após sua criação.
+
+10. Plano de refatoração recomendado
+Eu não recomendo pedir à Gemini que reescreva o projeto inteiro de uma vez.
+
+Isso seria arriscado, porque você já possui funcionalidades implementadas que precisam ser preservadas.
+
+Minha recomendação é uma refatoração incremental, com testes de regressão.
+Roadmap arquitetural
+1. Fase 1 — Corrigir os defeitos funcionais
+   Prioridade máxima
+   - Corrigir a divergência CLI/GUI.
+   - Corrigir a conclusão indevida de exportações.
+   - Corrigir eventos de conclusão dos Workers.
+   - Corrigir os contratos de imutabilidade.
+   - Tratar erros de leitura e links simbólicos.
+2. Fase 2 — Estabelecer contratos e interfaces
+   - Criar core/contracts.py.
+   - Definir Protocols especializados.
+   - Inverter dependências dos serviços.
+   - Padronizar DTOs e eventos.
+   - Formalizar os resultados das operações.
+3. Fase 3 — Aplicar SRP e OCP
+   - Separar persistência da GUI.
+   - Separar composição de dependências.
+   - Separar políticas de filtragem e compactação.
+   - Reduzir responsabilidades de MainWindow.
+   - Separar renderização e gravação de relatórios.
+4. Fase 4 — Fortalecer testes
+   - Criar suíte de testes unitários.
+   - Criar testes de integração.
+   - Criar testes de contratos.
+   - Criar testes de arquitetura.
+   - Verificar compatibilidade Windows/Linux e Python 3.10–3.12.
+5. Fase 5 — Validar a arquitetura
+   - Revisar dependências entre camadas.
+   - Verificar baixo acoplamento.
+   - Verificar alta coesão.
+   - Verificar substituibilidade.
+   - Verificar paridade CLI/GUI.
+   - Executar testes de regressão e CI.
+
+11. Instrução técnica para Gemini no Antigravity
+Preparei uma especificação que você pode entregar diretamente à Gemini.
+
+O objetivo é impedir que ela faça uma refatoração superficial, crie interfaces desnecessárias ou simplesmente mude nomes de classes sem corrigir os problemas arquiteturais.
+MISSÃO: AUDITORIA E REFATORAÇÃO ARQUITETURAL DO UPDATE-PROJECT
+1. OBJETIVO
+Realize uma refatoração arquitetural profunda do projeto Update-Project, utilizando os princípios SOLID, Clean Architecture, Dependency Inversion, Dependency Injection, baixo acoplamento e alta coesão.
+
+O objetivo NÃO é simplesmente reorganizar arquivos ou criar interfaces artificiais.
+
+O objetivo é estabelecer contratos explícitos, garantir que sejam respeitados por todas as implementações e assegurar que a arquitetura possa evoluir sem modificações desnecessárias nas camadas superiores.
+
+Trabalhe sobre o código existente, preservando as funcionalidades atuais.
+
+Não faça uma reescrita integral sem justificativa técnica.
+2. REGRAS ARQUITETURAIS OBRIGATÓRIAS
+2.1. SRP — Single Responsibility Principle
+Cada classe deve possuir uma responsabilidade principal claramente identificável.
+
+Revisar especialmente:
+- MainWindow.
+- IgnoreRulesWidget.
+- ReportGenerator.
+- ExportProjectService.
+- Scanner.
+- Compressor.
+Separar apresentação, coordenação de casos de uso, regras de negócio, persistência e infraestrutura quando suas responsabilidades puderem evoluir independentemente.
+
+Não criar classes artificiais apenas para fragmentar métodos.
+2.2. OCP — Open/Closed Principle
+O sistema deve permitir extensões sem exigir modificações constantes nos componentes centrais.
+
+Avaliar a utilização de estratégias e políticas para:
+- Perfis de exportação.
+- Regras de exclusão.
+- Formatos de compactação.
+- Geração de relatórios.
+- Persistência das configurações.
+Novos comportamentos devem ser adicionáveis por implementações de contratos existentes sempre que isso fizer sentido.
+2.3. LSP — Liskov Substitution Principle
+Toda implementação que satisfaça determinado contrato deve poder substituir outra implementação sem comprometer o comportamento esperado pelo consumidor.
+
+Criar testes de contrato que comprovem essa propriedade.
+
+Não confundir herança com substituibilidade.
+2.4. ISP — Interface Segregation Principle
+Criar contratos pequenos, especializados e orientados aos consumidores.
+
+Não criar interfaces gigantescas que agrupem funcionalidades sem relação.
+
+Utilizar typing.Protocol quando apropriado.
+2.5. DIP — Dependency Inversion Principle
+As camadas de alto nível devem depender de abstrações, não de implementações concretas.
+
+O núcleo não deve conhecer detalhes de:
+- PySide6.
+- JSON.
+- ZIP.
+- Sistema de arquivos.
+- Interface gráfica.
+- Detalhes específicos de infraestrutura.
+As implementações concretas devem ser conectadas aos contratos em um Composition Root.
+3. CRIAÇÃO DOS CONTRATOS
+Avaliar a criação de:
+
+core/contracts.py
+
+Os contratos devem abranger, conforme a necessidade real:
+- ScannerProtocol.
+- FileFilterProtocol.
+- ReportGeneratorProtocol.
+- CompressorProtocol.
+- IgnoreRulesRepositoryProtocol.
+- FileSystemProtocol.
+- ProgressObserverProtocol.
+Não implementar todos indiscriminadamente. Justificar a necessidade de cada contrato.
+
+As assinaturas devem ser explícitas, tipadas e documentadas.
+
+As implementações concretas devem respeitar integralmente as assinaturas e as pós-condições estabelecidas.
+4. CORREÇÕES FUNCIONAIS OBRIGATÓRIAS
+4.1. Paridade entre CLI e GUI
+Corrigir a divergência identificada entre:
+- config/settings.py
+- gui/ignore_rules_widget.py
+- gui/main_window.py
+- main.py
+As regras específicas do perfil dist não podem ser reaplicadas como exceções personalizadas quando o perfil audit estiver selecionado.
+
+Separar regras padrão do sistema das regras personalizadas do usuário.
+
+Criar testes comprovando que CLI e GUI produzem os mesmos resultados para as mesmas configurações.
+4.2. Eventos de progresso
+Revisar:
+- ScanProgressEvent.
+- ExportProgressEvent.
+- ScanWorker.
+- ProcessWorker.
+Os eventos documentados como imutáveis devem utilizar dataclasses congeladas.
+
+Padronizar as fases e os estados de execução.
+
+Não reutilizar o sinal nativo QThread.finished para eventos de negócio.
+
+Criar sinais específicos para conclusão e falha.
+
+A interface deve consumir o contrato estruturado, evitando canais redundantes de comunicação.
+4.3. Resultados de exportação
+Corrigir a situação em que ExportProjectService declara sucesso mesmo quando Compressor não produz um ZIP.
+
+Estabelecer contratos explícitos para:
+- Exportação concluída.
+- Exportação parcial.
+- Exportação malsucedida.
+- Arquivo não produzido.
+- Falha de leitura.
+- Falha de sincronização.
+O serviço não deve declarar sucesso sem verificar os resultados dos componentes envolvidos.
+4.4. Atomicidade
+Revisar a publicação dos seguintes artefatos:
+- Relatório principal.
+- project.txt.
+- Arquivo ZIP.
+Implementar preparação temporária e estratégia de recuperação de falhas.
+
+Não afirmar que múltiplos arquivos são publicados atomicamente quando isso não for garantido.
+4.5. Scanner
+Revisar:
+- Tratamento de permissões.
+- Links simbólicos.
+- Prevenção de ciclos.
+- Diretórios removidos durante a varredura.
+- Erros de sistema de arquivos.
+- Eventos de progresso.
+Estabelecer uma política explícita para links simbólicos.
+
+Evitar que a varredura recursiva entre em ciclos.
+4.6. FileFilter
+Centralizar as regras de filtragem.
+
+Eliminar duplicação da responsabilidade de identificar arquivos de teste entre Scanner e FileFilter.
+
+Padronizar comparação de extensões, arquivos e diretórios sem diferenciação indevida de maiúsculas e minúsculas.
+
+Garantir que relatório, compactador, scanner e CLI utilizem a mesma política de filtragem.
+4.7. Relatórios
+Separar, quando necessário:
+- Formatação da árvore.
+- Renderização do relatório.
+- Leitura dos arquivos.
+- Persistência.
+- Tratamento de falhas.
+O contador de arquivos consolidados deve refletir a quantidade efetivamente incorporada.
+
+Não ocultar falhas de leitura.
+5. INJEÇÃO DE DEPENDÊNCIAS
+Criar um Composition Root responsável por construir e conectar as implementações concretas.
+
+A GUI não deve instanciar diretamente ReportGenerator, Compressor ou outros componentes de infraestrutura.
+
+Os serviços devem receber suas dependências por construtor, tipadas por contratos.
+
+Os Workers devem receber apenas os serviços ou operações necessários.
+
+Permitir substituição das implementações por fakes e mocks durante os testes.
+6. ORGANIZAÇÃO DAS CAMADAS
+Avaliar uma organização semelhante a:
+
+core/
+contracts.py
+models.py
+filters.py
+
+application/
+scan_project.py
+export_project.py
+container.py
+
+infrastructure/
+filesystem.py
+report_generator.py
+zip_compressor.py
+json_ignore_rules_repository.py
+
+gui/
+main_window.py
+workers.py
+ignore_rules_widget.py
+
+Não reorganizar arquivos mecanicamente. A organização final deve refletir a direção correta das dependências.
+7. TESTES E VERIFICAÇÃO
+Criar ou corrigir a suíte de testes.
+
+A árvore atual apresenta um workflow que executa unittest discover -s tests -t ., mas não apresenta diretório tests no manifesto. Verificar a situação real do repositório.
+
+Implementar:
+- Testes unitários.
+- Testes de integração.
+- Testes de contratos.
+- Testes de regressão.
+- Testes de paridade CLI/GUI.
+- Testes de arquitetura.
+Testar especificamente:
+1. Perfil audit preserva testes e documentação.
+2. Perfil dist aplica as exclusões corretas.
+3. CLI e GUI respeitam as mesmas regras.
+4. Um ZIP vazio não gera falso sucesso.
+5. Falhas de leitura são comunicadas.
+6. Falhas de compactação preservam os artefatos anteriores.
+7. Links simbólicos não provocam recursão infinita.
+8. Eventos imutáveis não permitem alteração.
+9. Implementações alternativas satisfazem os contratos.
+10. O núcleo não depende da GUI.
+8. RESTRIÇÕES DE IMPLEMENTAÇÃO
+- Não remover funcionalidades existentes sem justificativa.
+- Não alterar contratos públicos sem avaliar compatibilidade.
+- Não criar abstrações desnecessárias.
+- Não utilizar herança apenas para satisfazer SOLID.
+- Não introduzir dependências externas sem justificativa.
+- Não duplicar regras de negócio.
+- Não utilizar Any indiscriminadamente.
+- Não esconder exceções.
+- Não retornar sucesso quando a operação falhar.
+- Não afirmar que testes passaram sem executá-los.
+- Não afirmar conformidade SOLID sem evidências.
+- Não utilizar comentários como substitutos de contratos efetivos.
+9. PROCESSO DE EXECUÇÃO
+Trabalhe incrementalmente.
+
+Para cada fase:
+1. Inspecione os arquivos envolvidos.
+2. Identifique os consumidores dos contratos.
+3. Identifique as dependências existentes.
+4. Apresente a mudança arquitetural proposta.
+5. Implemente a alteração.
+6. Execute os testes.
+7. Verifique se alguma funcionalidade existente foi comprometida.
+8. Atualize a documentação técnica.
+Antes de alterar uma interface, verifique todas as suas implementações e todos os seus consumidores.
+
+Não avance para uma refatoração extensa se houver testes anteriores quebrados sem explicação.
+10. RELATÓRIO FINAL OBRIGATÓRIO
+Ao concluir, apresente:
+- Arquivos criados.
+- Arquivos modificados.
+- Interfaces implementadas.
+- Contratos efetivamente respeitados.
+- Violações SOLID corrigidas.
+- Problemas ainda existentes.
+- Resultado dos testes executados.
+- Evidências de baixo acoplamento.
+- Evidências de alta coesão.
+- Dependências entre camadas.
+- Riscos de regressão.
+Classifique cada princípio SOLID como:
+
+CONFORME, PARCIALMENTE CONFORME, NÃO CONFORME ou NÃO APLICÁVEL.
+
+Não atribua 100% de conformidade sem comprovação.
+
+A prioridade é produzir uma arquitetura sustentável, testável, extensível e tecnicamente consistente, não apenas uma arquitetura visualmente organizada.
+
+
+
+
+
+12. Meu veredito final
+Estado arquitetural do projeto
+Necessita refatoração
+Pontos positivos
+- Separação inicial entre core, gui e config.
+- Injeção de dependências por construtor em alguns serviços.
+- Uso de objetos de evento.
+- Tentativa de isolamento da interface gráfica por Workers.
+- Escrita temporária e substituição de arquivos.
+- Centralização inicial das regras de filtragem.
+
+Pontos que impedem uma aprovação arquitetural
+- Ausência de interfaces de domínio suficientes.
+- DIP incompleto.
+- SRP parcialmente comprometido.
+- Paridade CLI/GUI quebrada.
+- Contratos de eventos inconsistentes.
+- Ausência de evidências suficientes para LSP.
+- Falta de testes de contratos no material apresentado.
+  
+  Conclusão: boa fundação para evolução, mas ainda não é uma arquitetura SOLID plenamente consolidada.
+
+Uma última recomendação: não permita que a Gemini confunda Clean Architecture com criar dezenas de diretórios e classes. Uma arquitetura pode ter muitos arquivos e continuar fortemente acoplada.
+
+O que realmente importa é a direção das dependências:
+
+GUI → Application → Core ← Infrastructure
+
+A infraestrutura implementa os contratos definidos pelo núcleo; o núcleo não precisa conhecer a infraestrutura.
+
+Esse é o princípio arquitetural que eu colocaria no centro da evolução do Update-Project.
+
+Limitação desta auditoria: examinei estaticamente os 20 arquivos do manifesto disponibilizado. Não executei a aplicação nem a suíte de testes. Portanto, os defeitos apontados no código são evidências estáticas; não estou afirmando resultados de execução que não foram verificados.
+update-project(1).txt
+Se você implementar essa refatoração por fases, poderá trazer a próxima versão do manifesto para uma segunda auditoria, na qual verificaremos se a Gemini realmente respeitou cada contrato, e não apenas se criou as interfaces solicitadas.
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/auditoria/Claude.txt
+/* ---------------------------------------------------------------------------- */
+
+# Auditoria de contratos e SOLID: Update-Project v1.1.0
+
+## Veredito
+
+**A arquitetura não é SOLID 100%.** Ela é bem separada em camadas (`config` → `core` → `gui`), mas não tem nenhum contrato formal. Nos 20 arquivos não há um único `Protocol` ou `ABC`. É como uma cozinha em que todos sabem o que fazer, mas a ficha técnica de cada prato só existe na cabeça de cada cozinheiro. Funciona enquanto ninguém troca de turno, e é aí que os bugs abaixo aparecem.
+
+---
+
+## Passo 1: Contratos violados (fatos comprovados no código)
+
+| # | Gravidade | Onde | Evidência |
+|---|---|---|---|
+| 1 | **Alta** | `gui/ignore_rules_widget.py` → `load_rules`, `config/settings.py` → `DEFAULT_IGNORE_DIRS` | `DEFAULT_IGNORE_DIRS` é `COMMON + DIST_EXTRA` (`tests`, `docs`, `wiki`, `auditoria`). A GUI semeia tudo isso como regras **ativas** e as passa como `custom_ignore_patterns`. No perfil `audit`, a GUI **exclui** testes e docs, e a CLI **inclui**. A promessa "100% de paridade CLI/GUI" do README é falsa. |
+| 2 | **Alta** | `core/services.py` → `execute` + `core/compressor.py` | Se nada for selecionado para ZIP, `compress` retorna sem criar arquivo. O serviço continua e retorna `True` com a mensagem "ZIP criado com sucesso". |
+| 3 | **Média** | `core/tree_formatter.py` → `progress_callback(1, 2, ...)` | O contrato do callback é `(count, total, msg)`, mas aqui recebe valores fictícios. Em `services.report_progress` isso vira **25%**, e logo depois o loop de arquivos reporta ~2%. A barra de progresso regride. |
+| 4 | **Média** | `core/models.py` | A docstring diz "Contrato imutável", mas os dois `@dataclass` não têm `frozen=True`. |
+| 5 | **Média** | `core/report.py` → retorno `read_errors` | O `ReportGenerator` devolve `read_errors`, mas o `ExportProjectService` nunca os repassa ao usuário. O dado do contrato é descartado. |
+| 6 | **Média** | `core/services.py` → `execute` | O retorno `Tuple[bool, str]` nunca é `False`, porque falhas viram exceção. O `bool` é ruído de contrato. |
+| 7 | **Média** | `core/services.py` → `emit_state` | Se `state_cb` existe, `progress_text_cb` e `progress_val_cb` são ignorados. O "ou um, ou outro" está só no `if/else`, não em tipo. |
+| 8 | **Média** | `gui/main_window.py` → `_update_selected_counts` | `is_dir = sort_key.startswith("0_")`. É regra de domínio codificada dentro de uma string de ordenação (*stringly typed*). |
+| 9 | **Média** | `core/scanner.py` vs `main.py` vs `core/compressor.py` | Três varreduras independentes. O `Scanner` segue symlinks (`os.path.isdir`), e o `os.walk` não (`followlinks=False`). Pode haver divergência de resultado e *loop* infinito em ciclo de symlink. |
+| 10 | Baixa | `README.md` vs `Compressor` | O README diz que o ZIP contém "apenas arquivos de código válidos". O `Compressor` não aplica `ALLOWED_EXTENSIONS`, então entram `icon.ico`, `LICENSE` etc. |
+| 11 | Baixa | Cabeçalho do `update-project.txt` | O manifesto diz 20 arquivos, mas a árvore lista 25 entradas: `.gitignore`, `icon.ico`, `LICENSE` e `UpdateProject.spec` aparecem sem conteúdo. |
+| 12 | Baixa | `gui/workers.py` | `finished = Signal(...)` sombreia o `QThread.finished` nativo. |
+| 13 | Baixa | `.github/workflows/tests.yml` | Executa `unittest discover -s tests`, mas não existe `tests/` na árvore exportada. Isso é coerente com o item 1, mas é **inferência**: não consigo provar que a pasta existe no seu disco. |
+
+---
+
+## Passo 2: SOLID por princípio
+
+- **S (Responsabilidade única): parcial.**
+  - `ReportGenerator` monta cabeçalho, formata árvore, lê arquivos e faz escrita atômica.
+  - `MainWindow` é *view* e também *composition root*: instancia `Scanner`, `ReportGenerator`, `Compressor` e `ExportProjectService`.
+  - O padrão "`.tmp` + `os.replace` + cleanup" está copiado em 3 lugares (`report`, `compressor`, `services`).
+- **O (Aberto/fechado): fraco.**
+  - O perfil é uma `str` comparada com `"dist"` em dois arquivos (`settings.py` e `filters.py`). Um terceiro perfil exige editar ambos.
+  - `phase` também é `str` mágica ("SCANNING", "ZIP"...).
+- **L (Substituição de Liskov): sem violações, mas porque não há hierarquia.** As subclasses Qt (`CheckableFileSystemModel`, `ExceptionFilterProxyModel`) respeitam as assinaturas.
+- **I (Segregação de interfaces): fraco.**
+  - Três callbacks de progresso (`text`, `val`, `state`) no mesmo método.
+  - `Scanner` recebe `is_test_file_fn` e o `FileFilter` já tem o mesmo campo (dependência duplicada).
+  - `item_callback` do `Scanner` nunca é usado (sempre `None`).
+- **D (Inversão de dependência): o ponto mais fraco.** `ExportProjectService` tipa `ReportGenerator` e `Compressor` concretos, e `ReportGenerator` chama `TreeFormatter` estático.
+
+---
+
+## Passo 3: Demonstrações de melhoria (em ordem de prioridade)
+
+### 3.1 Corrigir a paridade (item 1) e travar com teste
+
+Semeie a UI apenas com o que vale para qualquer perfil e crie um teste de regressão:
+
+```python
+# gui/ignore_rules_widget.py
+from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES
+default_patterns = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES   # nunca DIST_EXTRA
+```
+
+```python
+# tests/test_parity.py
+import unittest
+from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES
+from core.filters import create_file_filter
+
+class TestParity(unittest.TestCase):
+    def test_default_ui_rules_do_not_hide_audit_dirs(self):
+        ui_defaults = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES
+        f = create_file_filter("audit", ui_defaults, root_path="x")
+        for d in ("tests", "docs", "wiki", "auditoria"):
+            self.assertFalse(f.should_ignore_dir(d), d)
+```
+
+### 3.2 Perfil como objeto, não como string (OCP)
+
+```python
+# config/profiles.py
+from dataclasses import dataclass
+from enum import Enum
+
+class ProfileName(str, Enum):
+    AUDIT = "audit"
+    DIST = "dist"
+
+@dataclass(frozen=True)
+class ExportProfile:
+    name: ProfileName
+    ignore_dirs: frozenset[str]
+    ignore_files: frozenset[str]
+    exclude_tests: bool
+
+PROFILES = {
+    ProfileName.AUDIT: ExportProfile(ProfileName.AUDIT,
+        frozenset(COMMON_IGNORE_DIRS), frozenset(COMMON_IGNORE_FILES), False),
+    ProfileName.DIST: ExportProfile(ProfileName.DIST,
+        frozenset(COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS),
+        frozenset(COMMON_IGNORE_FILES), True),
+}
+```
+
+O `FileFilter` passa a usar `profile.exclude_tests` em vez de `self.profile == "dist"`. Um perfil novo vira uma linha em `PROFILES`, sem editar lógica.
+
+### 3.3 Contratos explícitos com `Protocol` (DIP + ISP)
+
+```python
+# core/contracts.py
+from typing import Protocol
+
+class FilePolicy(Protocol):                     # o que Scanner/Compressor realmente precisam
+    def should_ignore_dir(self, name: str) -> bool: ...
+    def should_ignore_file(self, name: str, is_test: bool | None = None) -> bool: ...
+
+class ProgressSink(Protocol):                   # substitui os 3 callbacks
+    def __call__(self, event: "ExportProgressEvent") -> None: ...
+
+class ReportBuilder(Protocol):
+    def generate(self, root: str, selected: set[str], policy: FilePolicy,
+                 output: str, sink: ProgressSink) -> "ReportMeta": ...
+
+class Archiver(Protocol):
+    def compress(self, root: str, selected: set[str], policy: FilePolicy,
+                 output: str, sink: ProgressSink) -> "ArchiveMeta": ...
+```
+
+```python
+class ExportProjectService:
+    def __init__(self, reports: ReportBuilder, archiver: Archiver): ...
+```
+
+Agora dá para testar o serviço com *fakes* sem tocar no disco.
+
+### 3.4 Eventos imutáveis, fases tipadas e resultado real (itens 2, 4, 5, 6)
+
+```python
+class Phase(str, Enum):
+    SCANNING = "SCANNING"; TREE = "TREE"; REPORT = "REPORT"
+    SYNC = "SYNC"; ZIP = "ZIP"; COMPLETED = "COMPLETED"
+
+@dataclass(frozen=True, slots=True)
+class ExportProgressEvent:
+    phase: Phase; current: int; total: int; percent: int
+    current_item: str; message: str
+
+@dataclass(frozen=True)
+class ExportResult:
+    report_path: str
+    zip_path: str | None                 # None = ZIP não foi criado (item 2)
+    total_files: int
+    read_errors: tuple[tuple[str, str], ...]
+    warnings: tuple[str, ...]
+```
+
+O serviço retorna `ExportResult`, e a GUI monta a mensagem a partir dele. Se `zip_path is None`, ela avisa "nenhum arquivo para compactar".
+
+### 3.5 Progresso monotônico (item 3)
+
+Elimine o `(1, 2)` fictício. Cada fase informa só `(current, total)`, e o serviço converte em percentual com uma tabela única:
+
+```python
+PHASE_RANGE = {Phase.TREE: (0, 10), Phase.REPORT: (10, 50), Phase.ZIP: (50, 100)}
+
+def to_percent(phase: Phase, current: int, total: int) -> int:
+    lo, hi = PHASE_RANGE[phase]
+    return lo if total <= 0 else lo + int((current / total) * (hi - lo))
+```
+
+### 3.6 Escrita atômica em um só lugar (SRP/DRY)
+
+```python
+# core/atomic.py
+import contextlib, os
+
+@contextlib.contextmanager
+def atomic_path(target: str):
+    tmp = target + ".tmp"
+    try:
+        yield tmp
+        os.replace(tmp, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+```
+
+Uso: `with atomic_path(output_file) as tmp: with open(tmp, "w", encoding="utf-8") as f: ...`. Isso elimina as 3 cópias.
+
+### 3.7 Um único coletor de arquivos e um único ponto de montagem (item 9)
+
+```python
+# core/collector.py
+def collect_files(root: str, policy: FilePolicy) -> list[str]:
+    result = []
+    for cur, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = [d for d in dirs if not policy.should_ignore_dir(d)]
+        result += [os.path.join(cur, f) for f in files if not policy.should_ignore_file(f)]
+    return result
+
+# core/bootstrap.py  (composition root: CLI e GUI usam o mesmo)
+def build_export_service() -> ExportProjectService:
+    return ExportProjectService(ReportGenerator(TreeFormatter()), Compressor())
+```
+
+A CLI deixa de rodar o `Scanner` só para imprimir e depois fazer outro `os.walk`. A `MainWindow` deixa de instanciar classes do `core`.
+
+### 3.8 Menores
+- Troque `sort_key.startswith("0_")` por `item.setData(node.is_dir, Qt.UserRole + 2)` (item 8).
+- Renomeie `finished` para `done` nos workers (item 12).
+- Remova `item_callback` e o `is_test_file_fn` redundante do `Scanner`.
+
+---
+
+## Passo 4: Prompt pronto para o Gemini (Antigravity)
+
+> Você vai refatorar o projeto Update-Project sem alterar o comportamento externo da CLI/GUI. Execute em **commits separados e nesta ordem**, rodando `python -m unittest discover -s tests -t .` a cada passo:
+> 1. Corrigir paridade CLI/GUI: a GUI não pode semear `DEFAULT_IGNORE_DIRS` (que inclui `DIST_EXTRA`); usar só `COMMON_*`. Criar `tests/test_parity.py`.
+> 2. Introduzir `ExportProfile`/`ProfileName` e remover comparações com `"dist"`.
+> 3. Criar `core/contracts.py` com `Protocol`s (`FilePolicy`, `ProgressSink`, `ReportBuilder`, `Archiver`) e injetá-los em `ExportProjectService`.
+> 4. Tornar eventos `frozen=True`, criar `Phase(Enum)` e `ExportResult`; o ZIP vazio deve gerar aviso, não "sucesso".
+> 5. Remover o `progress_callback(1, 2, ...)` do `TreeFormatter` e usar `to_percent` com faixas por fase (progresso monotônico).
+> 6. Extrair `atomic_path` e `collect_files`; criar `core/bootstrap.py` como único ponto de montagem para CLI e GUI.
+> 7. Exibir `read_errors` e `warnings` ao usuário.
+>
+> Não declare conformidade SOLID sem citar arquivo e símbolo para cada afirmação.
+
+---
+
+## Limitações desta auditoria
+- O arquivo não mostra `tests/`, `.gitignore`, `UpdateProject.spec` nem `ignore_rules.json`. Não consigo confirmar se a suíte existe nem o estado real das regras salvas.
+- O item 12 e a comparação enum/int em `CheckableFileSystemModel.setData` dependem da versão do PySide6, então tratei ambos como risco, não como bug comprovado.
+- Não executei o código. Os itens 1, 2 e 3 vêm de leitura estática, e a sequência exata é simples de reproduzir rodando a GUI no perfil `audit` com um `tests/` na pasta.
+
+Se quiser, posso transformar os passos 3.1 a 3.7 em patches completos, arquivo por arquivo, para o Gemini aplicar direto.
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/auditoria/DeepSeek.txt
+/* ---------------------------------------------------------------------------- */
+
+# Auditoria Cirúrgica de Contratos e Conformidade SOLID — Update-Project v1.1.0
+
+## Metodologia
+
+Analisei exclusivamente os **20 arquivos** presentes no manifesto `update-project.txt`. Não executei a aplicação, não executei testes (o diretório `tests/` **não existe no manifesto**, embora o CI o referencie). Toda afirmação abaixo é sustentada por arquivo e símbolo; onde não há evidência suficiente, declaro explicitamente.
+
+---
+
+## 1. Veredito direto
+
+**A arquitetura NÃO é SOLID 100%. Ela sequer possui contratos (interfaces) formais no estado atual do código.**
+
+Isso é um fato comprovável, não uma opinião: **não existe nenhum `Protocol`, `ABC`, `@abstractmethod` ou `typing.Protocol` no manifesto**. A palavra "contrato" aparece apenas em comentários e docstrings (`core/models.py`, linhas com `"""Contrato imutável de estado/progresso..."""`), mas o código não os materializa.
+
+O que existe hoje é:
+- Injeção de dependência **por classes concretas** em `ExportProjectService.__init__` (`core/services.py`).
+- DTOs de evento (`ScanProgressEvent`, `ExportProgressEvent`) **sem `frozen=True`**.
+- Uma fábrica centralizada (`create_file_filter` em `core/filters.py`) que **é o único ponto real de paridade** entre CLI e GUI.
+
+Ou seja: existe uma boa base de organização em módulos, mas **não existe inversão de dependência real**.
+
+---
+
+## 2. Tabela de conformidade SOLID — baseada em evidência
+
+| Princípio | Status | Evidência concreta |
+|---|---|---|
+| **SRP** | ❌ **Não conforme** | `gui/main_window.py` instancia `ReportGenerator()` e `Compressor()` diretamente (linhas em `process_project`), constrói filtros, gerencia workers, popula árvore e atualiza contadores. `gui/ignore_rules_widget.py` faz UI **e** persistência JSON (`CONFIG_FILE`, `load_rules`, `save_rules`). |
+| **OCP** | ❌ **Não conforme** | `Compressor.ALREADY_COMPRESSED_EXTS` é um set fixo (`core/compressor.py`). Adicionar um formato exige editar a classe. `get_ignore_rules_for_profile` em `config/settings.py` usa `if profile == "dist"` — novo perfil exige edição do `if`. |
+| **LSP** | ⚠️ **Não aplicável / não comprovado** | Não há hierarquia de abstrações nem implementações alternativas. Não há como violar ou comprovar LSP. |
+| **ISP** | ❌ **Não conforme** | Não existem interfaces. Consumidores dependem de classes concretas inteiras (`ReportGenerator`, `Compressor`). |
+| **DIP** | ❌ **Não conforme** | `ExportProjectService.__init__(self, report_generator: ReportGenerator, compressor: Compressor)` — tipos concretos. `MainWindow.process_project` faz `ReportGenerator(); Compressor(); ExportProjectService(...)` — composição na camada de UI. |
+
+**Nenhum princípio pode ser classificado como CONFORME com base no código apresentado.**
+
+---
+
+## 3. Contratos quebrados — demonstrações cirúrgicas
+
+### 3.1 ❌ CRÍTICO — `ScanProgressEvent` / `ExportProgressEvent` não são imutáveis
+
+**Arquivo:** `core/models.py`
+
+O código declara na docstring "Contrato imutável", mas:
+
+```python
+@dataclass
+class ScanProgressEvent:
+    total_dirs: int
+    total_files: int
+    current_item: str
+    phase: str = "SCANNING"
+```
+
+**Demonstração de violação:**
+
+```python
+e = ScanProgressEvent(10, 100, "foo")
+e.total_files = -1        # PERMITIDO — contrato violado
+e.phase = "HACKED"        # PERMITIDO
+```
+
+O consumidor `gui/main_window.py::_on_scan_state_updated` confia em `event.total_files` e `event.total_dirs` para exibir contadores. Um worker mal-comportado (ou um bug futuro) pode emitir eventos mutados. **O contrato é apenas uma promessa textual, não uma garantia de runtime.**
+
+**Correção mínima:**
+
+```python
+from dataclasses import dataclass
+from enum import StrEnum
+
+class ScanPhase(StrEnum):
+    SCANNING = "SCANNING"
+    COMPLETED = "COMPLETED"
+
+@dataclass(frozen=True, slots=True)
+class ScanProgressEvent:
+    total_dirs: int
+    total_files: int
+    current_item: str
+    phase: ScanPhase = ScanPhase.SCANNING
+```
+
+Isso transforma a docstring em garantia real. `frozen=True` fará `e.total_files = -1` levantar `FrozenInstanceError`.
+
+---
+
+### 3.2 ❌ CRÍTICO — Paridade CLI/GUI está quebrada (defeito funcional comprovável)
+
+**Arquivos envolvidos:** `config/settings.py`, `gui/ignore_rules_widget.py`, `gui/main_window.py`, `main.py`
+
+**Cadeia de evidências:**
+
+1. `config/settings.py`:
+```python
+DIST_EXTRA_IGNORE_DIRS = ['tests', 'auditoria', 'wiki', 'docs']
+DEFAULT_IGNORE_DIRS = COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS
+```
+
+2. `gui/ignore_rules_widget.py::load_rules`:
+```python
+default_patterns = DEFAULT_IGNORE_DIRS + DEFAULT_IGNORE_FILES
+# ... adiciona todas como regras ativas no widget
+```
+
+3. `gui/ignore_rules_widget.py::get_ignore_patterns` retorna **todas as regras ativas**, incluindo `tests`, `docs`, `wiki`, `auditoria`.
+
+4. `gui/main_window.py::_start_scan` e `process_project`:
+```python
+file_filter = create_file_filter(
+    profile=profile,
+    custom_ignore_patterns=ignore_patterns,   # <-- inclui 'tests', 'docs', ...
+    root_path=self.root_path
+)
+```
+
+5. `main.py::run_cli`:
+```python
+file_filter = create_file_filter(
+    profile=profile,
+    custom_ignore_patterns=[],                # <-- vazio
+    root_path=root_path
+)
+```
+
+**Demonstração do comportamento divergente:**
+
+| Cenário | CLI `--profile audit` | GUI perfil "Audit" |
+|---|---|---|
+| Pasta `tests/` | **Mantida** (não é `COMMON_IGNORE_DIRS`) | **Ignorada** (veio como exceção customizada) |
+| Pasta `docs/` | **Mantida** | **Ignorada** |
+| Pasta `wiki/` | **Mantida** | **Ignorada** |
+| Pasta `auditoria/` | **Mantida** | **Ignorada** |
+
+O README (`update-project/README.md`) afirma: *"Paridade Total entre CLI e GUI: Regras centralizadas garantem resultados rigorosamente idênticos"*. **A afirmação é falsa no código atual.**
+
+**Correção arquitetural mínima (não basta renomear):**
+
+Separar as duas responsabilidades que hoje estão fundidas em `get_ignore_patterns()`:
+
+```python
+# gui/ignore_rules_widget.py
+def get_custom_ignore_patterns(self) -> list[str]:
+    """Retorna SOMENTE regras personalizadas pelo usuário.
+    Regras de sistema/perfil NÃO entram aqui — são aplicadas em create_file_filter()."""
+    return [
+        txt.text().strip()
+        for rw, txt, chk in self.ignore_rows
+        if chk.isChecked() and txt.text().strip() and not self._is_system_rule(txt.text().strip())
+    ]
+
+def _is_system_rule(self, pattern: str) -> bool:
+    return pattern.lower() in {p.lower() for p in (*COMMON_IGNORE_DIRS, *DEFAULT_IGNORE_FILES)}
+```
+
+E em `load_rules`, as regras de sistema devem ser exibidas como **read-only / desabilitadas**, não editáveis como exceções de usuário. `main_window.py` deve chamar `get_custom_ignore_patterns()`, não `get_ignore_patterns()`.
+
+**Teste de contrato que comprova a paridade (inexistente hoje):**
+
+```python
+def test_cli_gui_parity_for_audit_profile(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_x.py").write_text("x")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text("x")
+
+    # caminho "CLI"
+    cli_filter = create_file_filter("audit", [], str(tmp_path))
+    cli_files = {os.path.relpath(os.path.join(r, f), tmp_path)
+                 for r, ds, fs in os.walk(tmp_path) if not any(cli_filter.should_ignore_dir(d) for d in ds)
+                 for f in fs if not cli_filter.should_ignore_file(f, False)}
+    assert "tests/test_x.py" in cli_files
+
+    # caminho "GUI" — custom patterns devem estar VAZIOS após a correção
+    gui_custom = []  # get_custom_ignore_patterns() de um widget recém-carregado
+    gui_filter = create_file_filter("audit", gui_custom, str(tmp_path))
+    gui_files = {os.path.relpath(os.path.join(r, f), tmp_path)
+                 for r, ds, fs in os.walk(tmp_path) if not any(gui_filter.should_ignore_dir(d) for d in ds)
+                 for f in fs if not gui_filter.should_ignore_file(f, False)}
+
+    assert cli_files == gui_files  # PARIDADE
+```
+
+---
+
+### 3.3 ❌ CRÍTICO — `ExportProjectService` declara sucesso sem ZIP
+
+**Arquivos:** `core/compressor.py::compress`, `core/services.py::execute`
+
+**Demonstração lógica (não requer execução):**
+
+```python
+# core/compressor.py
+if total_zip == 0:
+    if progress_callback:
+        progress_callback(0, 0, "Nenhum arquivo selecionado para compactação.")
+    return          # <-- retorno normal, sem criar arquivo, sem sinalizar falha
+```
+
+```python
+# core/services.py
+self.compressor.compress(root_path, selected_paths, file_filter, zip_path, zip_progress)
+emit_state("COMPLETED", 1, 1, 100, "", "...empacotamento finalizados com sucesso!")
+return True, msg   # <-- sucesso declarado mesmo sem zip
+```
+
+**Cenário que reproduz o bug:** `selected_paths` contém apenas um arquivo `.tmp` ou `output_zip_path` — o guard no loop (`compressor.py`) remove ambos, `files_to_zip` fica vazio, `total_zip == 0`, `return` silencioso. O serviço emite `COMPLETED` e retorna `True`. O usuário vê "sucesso" e **nenhum `.zip` é criado**.
+
+**Correção arquitetural (contrato de resultado explícito):**
+
+```python
+# core/contracts.py (novo)
+from dataclasses import dataclass
+from typing import Protocol
+from pathlib import Path
+
+@dataclass(frozen=True, slots=True)
+class CompressionResult:
+    output_path: str
+    files_compressed: int
+    success: bool
+    reason: str = ""
+
+class CompressorProtocol(Protocol):
+    def compress(
+        self,
+        root_path: str,
+        selected_paths: set,
+        file_filter,                    # tipar com FileFilterProtocol
+        output_zip_path: str,
+        progress_callback=None,
+    ) -> CompressionResult: ...
+```
+
+```python
+# core/compressor.py
+if total_zip == 0:
+    return CompressionResult(output_zip_path, 0, False, "Nenhum arquivo selecionado para compactação.")
+# ... após os.replace:
+return CompressionResult(output_zip_path, total_zip, True)
+```
+
+```python
+# core/services.py
+result = self.compressor.compress(...)
+if not result.success:
+    emit_state("FAILED", 0, 0, 100, "", f"[ERRO ZIP] {result.reason}")
+    return False, f"Exportação falhou: {result.reason}"
+```
+
+---
+
+### 3.4 ❌ ALTO — `ReportGenerator` descarta `read_errors` na decisão de sucesso
+
+**Arquivo:** `core/report.py`
+
+```python
+except Exception as e:
+    read_errors.append((relative_path, str(e)))
+    f_out.write(f"// [Erro de leitura no arquivo: {e}]\n\n")
+```
+
+O dicionário `read_errors` é retornado, mas em `core/services.py::execute`:
+
+```python
+report_meta = self.report_generator.generate(...)
+# report_meta["read_errors"] NUNCA é lido
+# report_meta["total_files"] é usado como "consolidados"
+```
+
+**Consequência:** um relatório gerado com 50 arquivos, dos quais 10 falharam na leitura, é reportado como "50 arquivos consolidados" e sucesso total. O contrato implícito — "consolidated significa que o conteúdo foi efetivamente incorporado" — é violado.
+
+**Correção:**
+
+```python
+@dataclass(frozen=True, slots=True)
+class ReportResult:
+    output_path: str
+    total_files: int
+    consolidated_files: int      # <-- sucesso real
+    read_errors: tuple[tuple[str, str], ...]
+    profile: str
+```
+
+E no serviço:
+
+```python
+if report_meta.read_errors:
+    emit_state("REPORT_PARTIAL", ...)
+    # política explícita: decidir se continua ou aborta
+```
+
+O manifesto exibido ao LLM (`/* TOTAL DE ARQUIVOS CONSOLIDADOS: {total_files} */`) precisa refletir `consolidated_files`, não `len(files_to_read)`.
+
+---
+
+### 3.5 ❌ ALTO — `QThread.finished` colide com evento de negócio
+
+**Arquivo:** `gui/workers.py`
+
+```python
+class ScanWorker(QThread):
+    ...
+    finished = Signal(object)          # <-- nome reservado do QThread
+```
+
+`QThread` já possui `finished()` (sem argumentos). Aqui é redeclarado com assinatura `(object)`. Em PySide6, o sinal herdado é **sobrescrito**; consumidores que dependem de `worker.finished.connect(cleanup)` esperando disparo no encerramento da thread passam a receber um `FileNode` ou `None`. Isso é um **contrato de biblioteca violado**, não um bug cosmético.
+
+**Correção:**
+
+```python
+class ScanWorker(QThread):
+    progress_updated = Signal(str)
+    scan_state = Signal(object)          # ScanProgressEvent
+    scan_completed = Signal(object)      # FileNode | None
+    scan_failed = Signal(str)
+    # NÃO redeclarar 'finished' — usar o herdado para ciclo de vida
+```
+
+E em `main_window.py`, conectar `scan_completed` e `scan_failed` explicitamente. Observação: **hoje `main_window.py` nem conecta `export_state`** (em `process_project`), embora `ProcessWorker` o emita — ou seja, o contrato estruturado existe mas é **ignorado pela UI**. Há três canais redundantes (`progress_text`, `progress_value`, `export_state`) sem padronização.
+
+---
+
+### 3.6 ⚠️ MÉDIO — `is_allowed_for_report` é case-sensitive
+
+**Arquivo:** `core/filters.py`
+
+```python
+if not filepath.endswith(self.allowed_extensions):
+    return False
+```
+
+`INDEX.PHP` é rejeitado; `index.php` aceito. Contrato de extensão inconsistente com `should_ignore_file`, que faz `.lower()`.
+
+**Correção:**
+
+```python
+ext = os.path.splitext(filepath)[1].lower()
+if ext not in self.allowed_extensions:
+    return False
+```
+
+---
+
+### 3.7 ⚠️ MÉDIO — Scanner não trata ciclos de symlink
+
+**Arquivo:** `core/scanner.py::_build_tree`
+
+```python
+is_dir = os.path.isdir(full_path)   # segue symlinks
+```
+
+Sem detecção de `(st_dev, st_ino)` visitados. Um symlink `projeto/link -> projeto/` causa recursão infinita (até estourar `RecursionError` ou encher memória). O contrato implícito do scanner — "termina" — é violado.
+
+**Correção:**
+
+```python
+def _build_tree(self, node, ..., _visited: set = None):
+    if _visited is None:
+        _visited = set()
+    try:
+        st = os.stat(node.path, follow_symlinks=False)
+        key = (st.st_dev, st.st_ino)
+        if key in _visited:
+            return
+        _visited.add(key)
+    except OSError:
+        return
+    ...
+```
+
+---
+
+### 3.8 ⚠️ MÉDIO — `TreeFormatter` reutiliza callback de progresso com semântica diferente
+
+**Arquivo:** `core/tree_formatter.py`
+
+```python
+progress_callback(1, 2, f"Formatando árvore: {name}")
+```
+
+Este mesmo callback, em `core/report.py::generate`, é chamado como `progress_callback(i, total_files, f"Lendo: ...")`. Ou seja, o consumidor interpreta `(current=1, total=2)` como "50% de leitura" durante a fase de árvore. O `ExportProjectService` traduz isso para `percent = int((count / total) * 50)` → 25% antes de ler qualquer arquivo. Contrato de progresso semanticamente inconsistente.
+
+**Correção:** um único contrato de fase:
+
+```python
+@dataclass(frozen=True, slots=True)
+class ProgressEvent:
+    phase: str        # "TREE" | "REPORT" | "ZIP"
+    current: int
+    total: int
+    percent: int
+    message: str
+```
+
+---
+
+## 4. Organização de contratos — o que falta estruturalmente
+
+Hoje **não existe** `core/contracts.py`. Nenhuma classe implementa `Protocol` ou `ABC`. A tabela abaixo mostra o que consumidores importam vs. o que deveriam importar:
+
+| Consumidor | Importa hoje (concreto) | Deveria importar (contrato) |
+|---|---|---|
+| `ExportProjectService` | `ReportGenerator`, `Compressor` | `ReportGeneratorProtocol`, `CompressorProtocol` |
+| `MainWindow` | `ReportGenerator`, `Compressor`, `ExportProjectService` | `ExportProjectServiceProtocol` (ou use case) |
+| `ProcessWorker` | `ExportProjectService` concreto | `ExportProjectServiceProtocol` |
+| `Scanner` | `FileFilter` concreto | `FileFilterProtocol` |
+| `IgnoreRulesWidget` | I/O JSON direto (`CONFIG_FILE`) | `IgnoreRulesRepositoryProtocol` |
+
+---
+
+## 5. Instrução cirúrgica para a Gemini no Antigravity
+
+Cole o bloco abaixo **após** o manifesto e antes de qualquer refatoração. Ele é deliberadamente curto e verificável.
+
+```
+TAREFA: Refatoração arquitetural incremental do Update-Project v1.1.0.
+
+PROIBIÇÕES ABSOLUTAS:
+- NÃO crie dezenas de classes/diretórios "para parecer Clean Architecture".
+- NÃO declare conformidade SOLID sem teste que a comprove.
+- NÃO altere comportamento observável (paridade CLI/GUI, mensagens de erro).
+- NÃO reescreva o projeto inteiro. Trabalhe arquivo-por-arquivo, com teste antes.
+
+ENTREGÁVEIS OBRIGATÓRIOS (nesta ordem, um commit por item):
+
+FASE 1 — Contratos (sem mudar comportamento ainda)
+1. Criar core/contracts.py com:
+   - CompressorProtocol.compress(...) -> CompressionResult
+   - ReportGeneratorProtocol.generate(...) -> ReportResult
+   - FileFilterProtocol (should_ignore_file, should_ignore_dir, is_allowed_for_report)
+   - IgnoreRulesRepositoryProtocol (load, save)
+   - ExportProjectServiceProtocol.execute(...)
+   Cada Protocol deve ter docstring de pós-condições.
+2. Adicionar @dataclass(frozen=True, slots=True) em ScanProgressEvent e
+   ExportProgressEvent em core/models.py. Adicionar Enum para fases.
+3. Adicionar CompressionResult e ReportResult como dataclasses frozen.
+
+FASE 2 — Corrigir defeitos funcionais comprovados
+4. CORRIGIR paridade CLI/GUI:
+   - Renomear IgnoreRulesWidget.get_ignore_patterns -> get_custom_ignore_patterns
+     e filtrar regras de sistema (COMMON_IGNORE_DIRS, DEFAULT_IGNORE_FILES).
+   - Em load_rules, marcar regras de sistema como read-only/desabilitadas.
+   - Atualizar main_window.py para usar get_custom_ignore_patterns().
+5. CORRIGIR Compressor.compress para retornar CompressionResult(..., success=False)
+   quando total_zip == 0, e ExportProjectService.execute para abortar com
+   mensagem de erro nesse caso.
+6. CORRIGIR ReportGenerator.generate para retornar consolidated_files
+   (len(files_to_read) - len(read_errors)); ExportProjectService deve incluir
+   esse número na mensagem final e emitir fase "REPORT_PARTIAL" se houver erros.
+7. CORRIGIR workers.py: remover 'finished = Signal(...)' e criar
+   scan_completed / scan_failed / export_completed / export_failed.
+   Manter 'finished' herdado do QThread apenas para ciclo de vida.
+8. CORRIGIR filters.py::is_allowed_for_report para usar
+   os.path.splitext(path)[1].lower().
+9. CORRIGIR scanner.py::_build_tree para detectar ciclos de symlink via
+   (st_dev, st_ino) e capturar OSError além de PermissionError.
+
+FASE 3 — Inversão de dependência real
+10. Tipar ExportProjectService.__init__ com Protocols (não classes concretas).
+11. Criar application/container.py com build_export_service() -> ExportProjectService
+    que instancia ReportGenerator e Compressor concretos UMA vez.
+12. Em main_window.py, remover instanciação direta de ReportGenerator e
+    Compressor; receber export_service via construtor ou container.
+13. Mover persistência de IgnoreRulesWidget para
+    infrastructure/json_ignore_rules_repository.py implementando
+    IgnoreRulesRepositoryProtocol.
+
+FASE 4 — Testes de contrato (obrigatórios para validar LSP/ISP)
+14. Criar tests/ com unittest discover -s tests -t . funcionando.
+    Cobrir EXATAMENTE:
+    - test_parity_cli_gui_audit: mesmas regras -> mesmos arquivos.
+    - test_parity_cli_gui_dist: idem para perfil dist.
+    - test_frozen_events: ScanProgressEvent/ExportProgressEvent levantam
+      FrozenInstanceError ao tentar mutar.
+    - test_empty_zip_returns_failure: compress com selected_paths vazio ->
+      CompressionResult.success == False.
+    - test_report_read_errors_are_reported: mock de open que falha em 1 de 3
+      arquivos -> consolidated_files == 2 e read_errors não vazio.
+    - test_symlink_cycle_no_infinite_recursion: criar symlink circular em tmp_path.
+    - test_extension_case_insensitive: INDEX.PHP aceito.
+    - test_protocol_substitution: um FakeCompressor(CompressorProtocol) injetado
+      em ExportProjectService funciona sem alterar o serviço.
+    - test_worker_signals: ScanWorker.scan_completed e scan_failed existem;
+      'finished' NÃO é redeclarado (verificar via inspect.signature).
+
+RELATÓRIO FINAL OBRIGATÓRIO:
+- Para cada item acima: status (feito / não feito / parcial) + arquivo + linha.
+- Tabela SOLID final com evidência (teste que comprova cada CONFORME).
+- Se algum item não pôde ser feito, explicar o bloqueio técnico.
+- NÃO afirmar "SOLID 100%" em nenhuma hipótese.
+```
+
+---
+
+## 6. Resposta direta às suas perguntas
+
+**"Os contratos (interfaces) estão sendo respeitados?"**
+Não há contratos formais no manifesto. Existem DTOs (não frozen) e uma fábrica (`create_file_filter`). Os contratos *implícitos* (paridade CLI/GUI, "consolidado = lido", "sucesso = arquivo criado", "evento imutável", "progresso coerente") estão **todos violados** de forma comprovável (§3.1–3.8).
+
+**"A arquitetura é SOLID 100%?"**
+Não. SRP, OCP, ISP e DIP são **não conformes** com evidência direta (§2). LSP é **não aplicável** por ausência de hierarquia. Não há teste no manifesto que sustente qualquer classificação "CONFORME".
+
+**"Exemplos de melhoria para a Gemini?"**
+§5 contém uma instrução pronta para colar no Antigravity, ordenada em 4 fases, com testes de contrato obrigatórios por item. A regra central: **contrato sem teste que o comprove é apenas comentário**.
+
+---
+
+## 7. Limitações desta auditoria
+
+- Não executei `python main.py` nem a suíte de testes (inexistente no manifesto).
+- Não inspecionei `UpdateProject.spec`, `LICENSE` ou `.gitignore` (não relevantes para contratos).
+- O diretório `tests/` **não está no manifesto**, mas `tests.yml` referencia `-s tests`. Se o diretório não existir no repositório real, o CI falha — e nenhuma afirmação de conformidade SOLID pode ser validada em CI.
+- Todas as evidências de violação são **estáticas e reproduzíveis** pela leitura dos arquivos citados; não dependem de estado de runtime.
+
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/config/__init__.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/config/profiles.py
+/* ---------------------------------------------------------------------------- */
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Dict, FrozenSet
+from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES, DIST_EXTRA_IGNORE_DIRS
+
+class ProfileName(str, Enum):
+    AUDIT = "audit"
+    DIST = "dist"
+
+@dataclass(frozen=True, slots=True)
+class ExportProfile:
+    """Modelo imutável de perfil de exportação (OCP)."""
+    name: ProfileName
+    label: str
+    ignore_dirs: FrozenSet[str]
+    ignore_files: FrozenSet[str]
+    exclude_tests: bool
+    description: str
+
+PROFILES: Dict[str, ExportProfile] = {
+    ProfileName.AUDIT.value: ExportProfile(
+        name=ProfileName.AUDIT,
+        label="Auditoria de Código (Completo com Testes e Docs para IAs)",
+        ignore_dirs=frozenset(COMMON_IGNORE_DIRS),
+        ignore_files=frozenset(COMMON_IGNORE_FILES),
+        exclude_tests=False,
+        description="Preserva contratos, testes e documentação para contexto integral de IAs."
+    ),
+    ProfileName.DIST.value: ExportProfile(
+        name=ProfileName.DIST,
+        label="Distribuição Enxuta (Sem Testes e Docs)",
+        ignore_dirs=frozenset(COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS),
+        ignore_files=frozenset(COMMON_IGNORE_FILES),
+        exclude_tests=True,
+        description="Remove artefatos de teste e documentação interna para entrega limpa."
+    )
+}
+
+def get_profile(name_or_profile) -> ExportProfile:
+    """Recupera um ExportProfile de forma flexível ou retorna o padrão AUDIT."""
+    if isinstance(name_or_profile, ExportProfile):
+        return name_or_profile
+    key = str(name_or_profile).lower() if name_or_profile else "audit"
+    return PROFILES.get(key, PROFILES[ProfileName.AUDIT.value])
+
+
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/config/settings.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 # config/settings.py
+import os
+from typing import List, Set, Tuple
 
 ALLOWED_EXTENSIONS = (
     '.php', '.css', '.js', '.txt', '.json', '.md', '.html', '.py', '.xml', '.sql',
     '.yml', '.yaml', '.ini', '.sh', '.bash', '.ts', '.tsx', '.jsx', '.vue'
 )
 
-DEFAULT_IGNORE_DIRS = [
-    '.git', '.vscode', '.idea', '__pycache__', 'node_modules', 'tests', 'temp',
-    'auditoria', 'wiki', 'docs', 'vendor', '.phpunit.cache', 'dist', 'build',
-    '.kilo', '.system_generated', 'scratch', 'storage'
+# Diretórios que contêm dependências pesadas, cache e artefatos temporários
+# (sempre ignorados em qualquer perfil)
+COMMON_IGNORE_DIRS = [
+    '.git', '.vscode', '.idea', '__pycache__', 'node_modules', 'vendor',
+    '.phpunit.cache', 'dist', 'build', '.system_generated', 'scratch', 'temp', 'storage',
+    '.kilo', '.gemini', 'ai1wm-backups', 'updraft', 'backups', 'backup'
 ]
 
-DEFAULT_IGNORE_FILES = [
-    'project.txt', '.env', 'database.sqlite', '.phpunit.result.cache',
-    'update_project.py', '.DS_Store', 'Thumbs.db'
+# Diretórios extras ignorados exclusivamente no perfil 'dist' (distribuição enxuta)
+DIST_EXTRA_IGNORE_DIRS = [
+    'tests', 'auditoria', 'wiki', 'docs'
 ]
+
+# Compatibilidade retroativa
+DEFAULT_IGNORE_DIRS = COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS
+
+# Arquivos e padrões de arquivo ignorados por padrão (inclui arquivos compactados para evitar recursão/travamento)
+COMMON_IGNORE_FILES = [
+    'project.txt', '.env', 'database.sqlite', '.phpunit.result.cache',
+    'update_project.py', '.DS_Store', 'Thumbs.db', 'installed.lock',
+    '*.zip', '*.rar', '*.7z', '*.tar', '*.gz', '*.tgz', '*.bz2', '*.xz', '*.wpress', '*.bak', '*.sql.gz'
+]
+
+DEFAULT_IGNORE_FILES = COMMON_IGNORE_FILES
 
 def is_test_file(filename: str) -> bool:
     name = filename.lower()
     return name.startswith('test-') or name.startswith('test_') or name == 'test.php'
 
+def get_ignore_rules_for_profile(profile: str = "audit") -> Tuple[Set[str], Set[str]]:
+    """
+    Retorna (ignore_dirs, ignore_files) de acordo com o perfil.
+    Perfis suportados:
+      - 'audit': Mantém testes, documentação e contratos no contexto da IA.
+      - 'dist': Remove testes, documentação e auditorias para distribuição enxuta.
+    """
+    ignore_files = set(COMMON_IGNORE_FILES)
+    if profile.lower() == "dist":
+        ignore_dirs = set(COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS)
+    else:
+        # Perfil 'audit' (padrão): NÃO ignora tests, docs ou wiki
+        ignore_dirs = set(COMMON_IGNORE_DIRS)
+        
+    return ignore_dirs, ignore_files
 
-/* ---------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/__init__.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/compressor.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
+import time
 import zipfile
-import tempfile
-import shutil
-from typing import List, Callable
-from core.filters import FileFilter
+from typing import Set, Callable, Optional
+from core.contracts import FilePolicy
 
 class Compressor:
-    def compress(self, root_path: str, selected_paths: set, file_filter: FileFilter, output_zip_path: str, progress_callback: Callable[[int, int, str], None] = None):
+    """Implementa CompressorProtocol para criar pacotes ZIP com integridade atômica."""
+    ALREADY_COMPRESSED_EXTS = {
+        '.zip', '.rar', '.7z', '.gz', '.tgz', '.bz2', '.xz', '.wpress',
+        '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico',
+        '.mp4', '.mkv', '.avi', '.mov', '.webm', '.mp3', '.ogg', '.flac',
+        '.woff', '.woff2', '.ttf', '.eot', '.pdf', '.swf', '.pyc', '.whl'
+    }
+
+    def compress(
+        self,
+        root_path: str,
+        selected_paths: Set[str],
+        file_filter: FilePolicy,
+        output_zip_path: str,
+        progress_callback: Optional[Callable[[int, int, str], None]] = None
+    ) -> bool:
         """
-        Cria o arquivo ZIP.
+        Cria o arquivo ZIP de forma atômica e resiliente.
+        Retorna True se o arquivo foi criado com sucesso, ou False se nenhum arquivo foi compactado.
         """
-        # Passo 1: Filtrar arquivos válidos com base na lista de selecionados
         files_to_zip = []
+        prep_count = 0
         for root, dirs, files in os.walk(root_path):
+            dirs[:] = [d for d in dirs if not file_filter.should_ignore_dir(d)]
             for file in files:
                 file_path = os.path.join(root, file)
+                prep_count += 1
                 
-                # Feedback de preparação
-                if progress_callback:
-                    progress_callback(0, 0, f"Preparando ZIP: {file}")
+                if progress_callback and (prep_count == 1 or prep_count % 50 == 0):
+                    progress_callback(0, 0, f"Preparando ZIP ({prep_count} verificados): {file}")
                 
-                # Guarda de trânsito: Verifica exceções
                 if file_filter.should_ignore_file(file):
                     continue
                 
-                # Só compacta se o arquivo em si estiver na lista de selecionados.
                 if file_path in selected_paths:
+                    if file_path.endswith('.tmp') or os.path.abspath(file_path) == os.path.abspath(output_zip_path):
+                        continue
                     arcname = os.path.relpath(file_path, root_path)
                     files_to_zip.append((file_path, arcname))
         
         total_zip = len(files_to_zip)
-        zip_count = 0
-
         if total_zip == 0:
             if progress_callback:
                 progress_callback(0, 0, "Nenhum arquivo selecionado para compactação.")
-            return
+            return False
 
-        import tempfile
-        import shutil
+        temp_zip_path = output_zip_path + ".tmp"
+        last_emit = 0.0
+        zip_count = 0
+        
+        try:
+            with zipfile.ZipFile(temp_zip_path, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as zipf:
+                for file_path, arcname in files_to_zip:
+                    zip_count += 1
+                    now = time.monotonic()
+                    if progress_callback and (zip_count == 1 or zip_count == total_zip or (now - last_emit) >= 0.035):
+                        last_emit = now
+                        progress_callback(zip_count, total_zip, arcname)
+                    
+                    ext = os.path.splitext(file_path)[1].lower()
+                    compress_type = zipfile.ZIP_STORED if ext in self.ALREADY_COMPRESSED_EXTS else zipfile.ZIP_DEFLATED
+                    zipf.write(file_path, arcname, compress_type=compress_type)
 
-        temp_dir = tempfile.gettempdir()
-        project_name = os.path.basename(os.path.normpath(root_path))
-        temp_zip_base = os.path.join(temp_dir, f"{project_name}_temp.zip")
-
-        if os.path.exists(output_zip_path):
-            os.remove(output_zip_path)
-
-        with zipfile.ZipFile(temp_zip_base, 'w', zipfile.ZIP_DEFLATED) as zipf:
-            for file_path, arcname in files_to_zip:
-                # Evitar falhas se o arquivo de destino (zip antigo) tiver sido marcado
-                # e removido pelo os.remove acima.
-                if os.path.abspath(file_path) == os.path.abspath(output_zip_path):
-                    continue
-                
-                zip_count += 1
-                if progress_callback:
-                    progress_callback(zip_count, total_zip, arcname)
-                zipf.write(file_path, arcname)
-
-        shutil.move(temp_zip_base, output_zip_path)
+            os.replace(temp_zip_path, output_zip_path)
+            return True
+            
+        except Exception:
+            if os.path.exists(temp_zip_path):
+                try:
+                    os.remove(temp_zip_path)
+                except OSError:
+                    pass
+            raise
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/core/contracts.py
+/* ---------------------------------------------------------------------------- */
+
+from typing import Protocol, Callable, Optional, Set, List, Dict, Any, Tuple
+from core.models import ExportProgressEvent, FileNode, ScanProgressEvent
+
+class FilePolicy(Protocol):
+    """Contrato que define como o sistema avalia se arquivos ou diretórios devem ser ignorados."""
+    def should_ignore_dir(self, dirname: str) -> bool:
+        ...
+
+    def should_ignore_file(self, filename: str, is_test: Optional[bool] = None) -> bool:
+        ...
+
+    def is_allowed_for_report(self, filepath: str) -> bool:
+        ...
+
+class ProgressSink(Protocol):
+    """Contrato para receptores unificados de eventos de progresso."""
+    def __call__(self, event: ExportProgressEvent) -> None:
+        ...
+
+class ScanProgressSink(Protocol):
+    """Contrato para receptores de progresso da varredura de diretórios."""
+    def __call__(self, event: ScanProgressEvent) -> None:
+        ...
+
+class ReportGeneratorProtocol(Protocol):
+    """Contrato para geradores de relatório estruturado de contexto."""
+    def generate(
+        self,
+        root_path: str,
+        selected_paths: Set[str],
+        file_filter: FilePolicy,
+        output_file: str,
+        progress_callback: Optional[Callable[[int, int, str], None]] = None
+    ) -> Dict[str, Any]:
+        ...
+
+class CompressorProtocol(Protocol):
+    """Contrato para compressores e arquivadores de projetos."""
+    def compress(
+        self,
+        root_path: str,
+        selected_paths: Set[str],
+        file_filter: FilePolicy,
+        output_zip_path: str,
+        progress_callback: Optional[Callable[[int, int, str], None]] = None
+    ) -> bool:
+        ...
+
+
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/filters.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import fnmatch
 import os
+from typing import List, Set, Tuple, Optional, Union
+from config.settings import ALLOWED_EXTENSIONS, is_test_file
+from config.profiles import ExportProfile, get_profile
 
 class FileFilter:
-    def __init__(self, ignore_patterns: list, default_ignore_files: set, default_ignore_dirs: set, allowed_extensions: tuple):
-        self.ignore_patterns = ignore_patterns if ignore_patterns else []
-        self.default_ignore_files = default_ignore_files
-        self.default_ignore_dirs = default_ignore_dirs
+    """Implementa o contrato FilePolicy para regras de exclusão e filtragem de arquivos."""
+    def __init__(
+        self,
+        ignore_patterns: Optional[List[str]] = None,
+        default_ignore_files: Optional[Set[str]] = None,
+        default_ignore_dirs: Optional[Set[str]] = None,
+        allowed_extensions: Tuple[str, ...] = ALLOWED_EXTENSIONS,
+        profile: Union[str, ExportProfile] = "audit",
+        is_test_file_fn: Optional[callable] = is_test_file
+    ):
+        self.ignore_patterns = list(ignore_patterns) if ignore_patterns else []
+        self.default_ignore_files = set(default_ignore_files) if default_ignore_files is not None else set()
+        self.default_ignore_dirs = set(default_ignore_dirs) if default_ignore_dirs is not None else set()
         self.allowed_extensions = allowed_extensions
+        self.profile_obj: ExportProfile = get_profile(profile)
+        self.profile: str = self.profile_obj.name.value
+        self.is_test_file_fn = is_test_file_fn
 
-    def should_ignore_file(self, filename: str, is_test: bool = False) -> bool:
+    def should_ignore_file(self, filename: str, is_test: Optional[bool] = None) -> bool:
         if filename in self.default_ignore_files or filename.endswith('.tmp'):
             return True
-        if is_test:
+        for default_pat in self.default_ignore_files:
+            if ('*' in default_pat or '?' in default_pat) and fnmatch.fnmatch(filename.lower(), default_pat.lower()):
+                return True
+        if is_test is None and self.is_test_file_fn:
+            is_test = self.is_test_file_fn(filename)
+            
+        # OCP: Avalia a política do perfil em vez de checar 'if profile == "dist"'
+        if is_test and self.profile_obj.exclude_tests:
             return True
+            
         for pattern in self.ignore_patterns:
             if fnmatch.fnmatch(filename.lower(), pattern.lower()):
                 return True
@@ -366,20 +2197,85 @@ class FileFilter:
             return False
         if filepath.endswith('.min.css') or filepath.endswith('.min.js'):
             return False
-        
         filename = os.path.basename(filepath)
-        for pattern in self.ignore_patterns:
-            if fnmatch.fnmatch(filename.lower(), pattern.lower()):
-                return False
+        if self.should_ignore_file(filename):
+            return False
         return True
 
 
-/* ---------------------------------------------------------------------- */
+def create_file_filter(
+    profile: Union[str, ExportProfile] = "audit",
+    custom_ignore_patterns: Optional[List[str]] = None,
+    root_path: str = ""
+) -> FileFilter:
+    """Fábrica centralizada para garantir paridade total entre CLI e GUI."""
+    profile_obj = get_profile(profile)
+    ignore_dirs = set(profile_obj.ignore_dirs)
+    ignore_files = set(profile_obj.ignore_files)
+    
+    if root_path:
+        project_name = os.path.basename(os.path.normpath(root_path))
+        ignore_files.add(f"{project_name}.txt")
+        ignore_files.add(f"{project_name}.zip")
+        ignore_files.add("project.txt")
+
+    return FileFilter(
+        ignore_patterns=custom_ignore_patterns or [],
+        default_ignore_files=ignore_files,
+        default_ignore_dirs=ignore_dirs,
+        allowed_extensions=ALLOWED_EXTENSIONS,
+        profile=profile_obj,
+        is_test_file_fn=is_test_file
+    )
+
+
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/models.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
-from typing import List, Optional
+from dataclasses import dataclass
+from enum import Enum
+from typing import List, Optional, Tuple
+
+class Phase(str, Enum):
+    SCANNING = "SCANNING"
+    TREE = "TREE"
+    REPORT = "REPORT"
+    SYNC = "SYNC"
+    ZIP = "ZIP"
+    COMPLETED = "COMPLETED"
+    ERROR = "ERROR"
+
+@dataclass(frozen=True, slots=True)
+class ScanProgressEvent:
+    """Contrato estritamente imutável de estado/progresso durante a varredura."""
+    total_dirs: int
+    total_files: int
+    current_item: str
+    phase: Phase = Phase.SCANNING
+
+@dataclass(frozen=True, slots=True)
+class ExportProgressEvent:
+    """Contrato estritamente imutável de estado/progresso durante a exportação."""
+    phase: Phase
+    current: int
+    total: int
+    percent: int
+    current_item: str
+    message: str
+
+@dataclass(frozen=True, slots=True)
+class ExportResult:
+    """Estrutura rica de resultado da exportação de projeto."""
+    success: bool
+    named_report_path: str
+    legacy_report_path: str
+    zip_path: Optional[str]
+    total_files: int
+    read_errors: Tuple[Tuple[str, str], ...]
+    warnings: Tuple[str, ...]
+    message: str
 
 class FileNode:
     """Representa um arquivo ou diretório na árvore escaneada."""
@@ -388,7 +2284,6 @@ class FileNode:
         self.path = path
         self.is_dir = is_dir
         self.children: List['FileNode'] = []
-        # Para diretórios, indica se ele foi completamente ignorado nas configurações
         self.is_ignored = False 
 
     def add_child(self, child: 'FileNode'):
@@ -402,25 +2297,34 @@ class FileNode:
                 child.sort_children()
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/report.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
+import time
 from datetime import datetime
 from typing import Callable, List
 from core.tree_formatter import TreeFormatter
 from core.filters import FileFilter
+from version import __version__, __app_name__
 
 class ReportGenerator:
-    def generate(self, root_path: str, selected_paths: set, file_filter: FileFilter, output_file: str, progress_callback: Callable[[int, int, str], None] = None):
+    def generate(
+        self,
+        root_path: str,
+        selected_paths: set,
+        file_filter: FileFilter,
+        output_file: str,
+        progress_callback: Callable[[int, int, str], None] = None
+    ):
         tree_str = TreeFormatter.get_tree_string(root_path, selected_paths, progress_callback)
         
         files_to_read = []
         for p in selected_paths:
             if file_filter.is_allowed_for_report(p):
                 # Evita ler o próprio arquivo de saída se já existir
-                if os.path.abspath(p) == os.path.abspath(output_file):
+                if os.path.abspath(p) == os.path.abspath(output_file) or p.endswith('.tmp'):
                     continue
                 files_to_read.append(p)
         
@@ -428,69 +2332,127 @@ class ReportGenerator:
         total_files = len(files_to_read)
         project_name = os.path.basename(os.path.normpath(root_path))
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        profile_name = getattr(file_filter, 'profile', 'audit').upper()
         
-        with open(output_file, 'w', encoding='utf-8') as f_out:
-            # Cabeçalho estruturado para LLMs / IAs e auditoria
-            f_out.write("/* " + "="*70 + " */\n")
-            f_out.write(f"/* PROJETO: {project_name}\n")
-            f_out.write(f"/* DATA DE GERAÇÃO: {now_str}\n")
-            f_out.write(f"/* TOTAL DE ARQUIVOS CONSOLIDADOS: {total_files}\n")
-            f_out.write("/* FERRAMENTA: Update-Project (Codebase Context Packer)\n")
-            f_out.write("/* FINALIDADE: Auditoria de código, revisão estática e contexto para IAs (LLMs)\n")
-            f_out.write("/* " + "="*70 + " */\n\n")
-            
-            # Árvore de Diretórios
-            f_out.write("/* " + "-"*70 + " */\n")
-            f_out.write("/* ESTRUTURA DO PROJETO (ÁRVORE DE ARQUIVOS)\n")
-            f_out.write("/* " + "-"*70 + " */\n\n")
-            f_out.write(tree_str + "\n\n")
-            
-            # Código dos arquivos
-            f_out.write("/* " + "="*70 + " */\n")
-            f_out.write("/* CONTEÚDO DOS ARQUIVOS DO PROJETO\n")
-            f_out.write("/* " + "="*70 + " */\n\n")
-            
-            for i, f_path in enumerate(files_to_read, 1):
-                relative_path = os.path.relpath(f_path, root_path).replace("\\", "/")
-                if progress_callback:
-                    progress_callback(i, total_files, f"Lendo arquivo: {relative_path}")
+        # Escrita Atômica: grava primeiro em um arquivo temporário (.tmp)
+        temp_output = output_file + ".tmp"
+        
+        read_errors = []
+        
+        try:
+            with open(temp_output, 'w', encoding='utf-8') as f_out:
+                # 1. Manifesto Estruturado de Auditoria para LLMs
+                f_out.write("/* " + "="*76 + " */\n")
+                f_out.write(f"/* PROJETO: {project_name}\n")
+                f_out.write(f"/* DATA DE GERAÇÃO: {now_str}\n")
+                f_out.write(f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n")
+                f_out.write(f"/* TOTAL DE ARQUIVOS CONSOLIDADOS: {total_files}\n")
+                f_out.write(f"/* FERRAMENTA: {__app_name__} v{__version__} (Codebase Context Packer & Auditor)\n")
+                f_out.write("/* FINALIDADE: Auditoria de código, revisão estática e contexto integral para IAs\n")
+                f_out.write("/* " + "-"*76 + " */\n")
+                f_out.write("/* DIRETRIZES DE AUDITORIA PARA MODELOS DE IA (LLMs):\n")
+                f_out.write("/* 1. Analise exclusivamente as evidências presentes neste contexto consolidado.\n")
+                f_out.write("/* 2. Diferencie fatos comprovados no código de inferências ou suposições.\n")
+                f_out.write("/* 3. Se faltar contexto para confirmar uma tese, declare explicitamente a limitação.\n")
+                f_out.write("/* 4. Cite sempre os caminhos de arquivos e símbolos ao sustentar cada apontamento.\n")
+                f_out.write("/* " + "="*76 + " */\n\n")
                 
-                f_out.write("/* " + "-"*70 + " */\n")
-                f_out.write(f"// Arquivo: {project_name}/{relative_path}\n")
-                f_out.write("/* " + "-"*70 + " */\n\n")
+                # 2. Árvore de Diretórios
+                f_out.write("/* " + "-"*76 + " */\n")
+                f_out.write("/* ESTRUTURA DO PROJETO (ÁRVORE HIERÁRQUICA DE ARQUIVOS)\n")
+                f_out.write("/* " + "-"*76 + " */\n\n")
+                f_out.write(tree_str + "\n\n")
                 
+                # 3. Conteúdo dos arquivos
+                f_out.write("/* " + "="*76 + " */\n")
+                f_out.write("/* CONTEÚDO DOS ARQUIVOS CONSOLIDADOS DO PROJETO\n")
+                f_out.write("/* " + "="*76 + " */\n\n")
+                
+                last_emit = 0.0
+                for i, f_path in enumerate(files_to_read, 1):
+                    relative_path = os.path.relpath(f_path, root_path).replace("\\", "/")
+                    now = time.monotonic()
+                    if progress_callback and (i == 1 or i == total_files or (now - last_emit) >= 0.035):
+                        last_emit = now
+                        progress_callback(i, total_files, f"Lendo: {relative_path}")
+                    
+                    f_out.write("/* " + "-"*76 + " */\n")
+                    f_out.write(f"// Arquivo: {project_name}/{relative_path}\n")
+                    f_out.write("/* " + "-"*76 + " */\n\n")
+                    
+                    try:
+                        with open(f_path, 'r', encoding='utf-8', errors='ignore') as f_in:
+                            content = f_in.read()
+                            f_out.write(content + "\n\n")
+                    except Exception as e:
+                        read_errors.append((relative_path, str(e)))
+                        f_out.write(f"// [Erro de leitura no arquivo: {e}]\n\n")
+            
+            # Se a gravação foi bem-sucedida, substitui o arquivo final atomicamente
+            os.replace(temp_output, output_file)
+            
+        except Exception:
+            if os.path.exists(temp_output):
                 try:
-                    with open(f_path, 'r', encoding='utf-8', errors='ignore') as f_in:
-                        f_out.write(f_in.read() + "\n\n")
-                except Exception as e:
-                    f_out.write(f"// [Erro ao ler arquivo: {e}]\n\n")
+                    os.remove(temp_output)
+                except OSError:
+                    pass
+            raise
+
+        return {
+            "total_files": total_files,
+            "read_errors": read_errors,
+            "profile": profile_name
+        }
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/scanner.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
-from core.models import FileNode
-from core.filters import FileFilter
+import time
+from typing import Optional, Callable
+from core.models import FileNode, ScanProgressEvent, Phase
+from core.contracts import FilePolicy
 
 class Scanner:
-    def __init__(self, root_path: str, file_filter: FileFilter, is_test_file_fn: callable):
+    def __init__(self, root_path: str, file_filter: FilePolicy, is_test_file_fn: Optional[Callable[[str], bool]] = None):
         self.root_path = root_path
         self.total_dirs = 0
         self.total_files = 0
         self.file_filter = file_filter
         self.is_test_file_fn = is_test_file_fn
+        self._last_emit_time = 0.0
 
-    def scan(self, progress_callback=None, item_callback=None) -> FileNode:
+    def _notify_progress(self, progress_callback, current_item: str, phase: Phase = Phase.SCANNING, force: bool = False):
+        if not progress_callback:
+            return
+        now = time.monotonic()
+        if not force and (now - self._last_emit_time) < 0.035:
+            return
+        self._last_emit_time = now
+        event = ScanProgressEvent(
+            total_dirs=self.total_dirs,
+            total_files=self.total_files,
+            current_item=current_item,
+            phase=phase
+        )
+        progress_callback(event)
+
+    def scan(self, progress_callback: Optional[Callable[[ScanProgressEvent], None]] = None, item_callback=None) -> FileNode:
+        self.total_dirs = 0
+        self.total_files = 0
+        self._last_emit_time = 0.0
         root_name = os.path.basename(os.path.normpath(self.root_path))
         root_node = FileNode(root_name, self.root_path, is_dir=True)
         if item_callback:
-            # Envia a raiz com parent_path Vazio
             item_callback("", self.root_path, True, root_name)
             
+        self._notify_progress(progress_callback, root_name, phase=Phase.SCANNING, force=True)
         self._build_tree(root_node, progress_callback, item_callback)
         root_node.sort_children()
+        self._notify_progress(progress_callback, root_name, phase=Phase.COMPLETED, force=True)
         return root_node
 
     def _build_tree(self, node: FileNode, progress_callback=None, item_callback=None):
@@ -507,7 +2469,8 @@ class Scanner:
                 if self.file_filter.should_ignore_dir(item):
                     continue
             else:
-                if self.file_filter.should_ignore_file(item, self.is_test_file_fn(item)):
+                is_test = self.is_test_file_fn(item) if self.is_test_file_fn else None
+                if self.file_filter.should_ignore_file(item, is_test):
                     continue
 
             child_node = FileNode(item, full_path, is_dir)
@@ -515,76 +2478,139 @@ class Scanner:
 
             if is_dir:
                 self.total_dirs += 1
-                if progress_callback:
-                    progress_callback(f"Escaneando pasta: {item}")
+                self._notify_progress(progress_callback, f"Pasta: {item}", phase=Phase.SCANNING)
                 if item_callback:
                     item_callback(node.path, full_path, True, item)
                 self._build_tree(child_node, progress_callback, item_callback)
             else:
                 self.total_files += 1
-                if progress_callback:
-                    if self.total_files % 10 == 0:
-                        progress_callback(f"Encontrados {self.total_files} arquivos...")
+                self._notify_progress(progress_callback, f"Arquivo: {item}", phase=Phase.SCANNING)
                 if item_callback:
                     item_callback(node.path, full_path, False, item)
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/services.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
 import shutil
-from typing import Callable, List
-from core.filters import FileFilter
-from core.report import ReportGenerator
-from core.compressor import Compressor
+from typing import Callable, Optional, Set, Tuple
+from core.models import ExportProgressEvent, ExportResult, Phase
+from core.contracts import FilePolicy, ReportGeneratorProtocol, CompressorProtocol, ProgressSink
 
 class ExportProjectService:
-    def __init__(self, report_generator: ReportGenerator, compressor: Compressor):
-        self.report_generator = report_generator
-        self.compressor = compressor
+    """Caso de uso de aplicação para empacotamento e geração de documentação estruturada."""
+    def __init__(self, report_generator: ReportGeneratorProtocol, compressor: CompressorProtocol):
+        # Inversão de dependência real (DIP): depende dos contratos, não das implementações concretas
+        self.report_generator: ReportGeneratorProtocol = report_generator
+        self.compressor: CompressorProtocol = compressor
 
-    def execute(self, root_path: str, selected_paths: set, file_filter: FileFilter, progress_text_cb: Callable[[str], None], progress_val_cb: Callable[[int], None]):
+    def execute(
+        self,
+        root_path: str,
+        selected_paths: Set[str],
+        file_filter: FilePolicy,
+        progress_text_cb: Optional[Callable[[str], None]] = None,
+        progress_val_cb: Optional[Callable[[int], None]] = None,
+        state_cb: Optional[ProgressSink] = None
+    ) -> ExportResult:
         project_name = os.path.basename(os.path.normpath(root_path))
         
-        # Gera o relatório com o nome do projeto (ex: domain-system.txt)
         named_report_path = os.path.join(root_path, f"{project_name}.txt")
         legacy_report_path = os.path.join(root_path, 'project.txt')
         zip_path = os.path.join(root_path, f"{project_name}.zip")
 
+        def emit_state(phase: Phase, current: int, total: int, percent: int, item: str, message: str):
+            event = ExportProgressEvent(
+                phase=phase,
+                current=current,
+                total=total,
+                percent=percent,
+                current_item=item,
+                message=message
+            )
+            if state_cb:
+                state_cb(event)
+            if progress_val_cb:
+                progress_val_cb(percent)
+            if progress_text_cb:
+                progress_text_cb(message)
+
         # 1. Gerar Relatório de Contexto (0 a 50%)
         def report_progress(count: int, total: int, msg: str):
-            percent = int((count / total) * 50) if total > 0 else 50
-            progress_val_cb(percent)
-            progress_text_cb(msg)
+            percent = int((count / total) * 50) if total > 0 else 25
+            emit_state(Phase.REPORT, count, total, percent, msg, f"[{percent:02d}% | Relatório {count}/{total}] {msg}")
 
-        progress_text_cb("Iniciando geração do relatório de contexto...")
-        self.report_generator.generate(root_path, selected_paths, file_filter, named_report_path, report_progress)
+        emit_state(Phase.REPORT, 0, 0, 0, "", "[00% | Preparando] Iniciando geração do relatório de contexto estruturado...")
+        report_meta = self.report_generator.generate(
+            root_path,
+            selected_paths,
+            file_filter,
+            named_report_path,
+            report_progress
+        )
         
-        # Mantém project.txt sincronizado para ferramentas que esperam esse nome
+        # Mantém project.txt sincronizado de forma segura e atômica
+        warnings = []
+        temp_legacy = legacy_report_path + ".tmp"
         try:
-            shutil.copy2(named_report_path, legacy_report_path)
-        except Exception:
-            pass
+            shutil.copy2(named_report_path, temp_legacy)
+            os.replace(temp_legacy, legacy_report_path)
+        except Exception as e:
+            if os.path.exists(temp_legacy):
+                try:
+                    os.remove(temp_legacy)
+                except OSError:
+                    pass
+            sync_warn = f"Aviso: Não foi possível sincronizar 'project.txt' ({e})"
+            warnings.append(sync_warn)
+            emit_state(Phase.SYNC, 1, 1, 50, "project.txt", sync_warn)
 
         # 2. Gerar ZIP do Projeto (50 a 100%)
         def zip_progress(count: int, total: int, msg: str):
-            percent = 50 + int((count / total) * 50) if total > 0 else 100
-            progress_val_cb(percent)
-            progress_text_cb(f"Compactando: {msg}")
+            if total > 0:
+                percent = 50 + int((count / total) * 50)
+                emit_state(Phase.ZIP, count, total, percent, msg, f"[{percent:02d}% | ZIP {count}/{total}] Compactando: {msg}")
+            else:
+                emit_state(Phase.ZIP, 0, 0, 50, msg, f"[50% | Triagem ZIP] {msg}")
 
-        progress_text_cb("Iniciando compactação em arquivo ZIP...")
-        self.compressor.compress(root_path, selected_paths, file_filter, zip_path, zip_progress)
+        emit_state(Phase.ZIP, 0, 0, 50, "", "[50% | ZIP] Iniciando compactação em arquivo ZIP...")
+        zip_created = self.compressor.compress(root_path, selected_paths, file_filter, zip_path, zip_progress)
         
-        progress_val_cb(100)
-        progress_text_cb("Processo concluído com sucesso!")
-        return True, f"Relatórios ({project_name}.txt e project.txt) e ZIP ({project_name}.zip) criados com sucesso!"
+        actual_zip_path = zip_path if zip_created else None
+        if not zip_created:
+            warnings.append("Nenhum arquivo elegível selecionado para compactação ZIP.")
+
+        emit_state(Phase.COMPLETED, 1, 1, 100, "", "[100% | Concluído] Sincronização e empacotamento finalizados com sucesso!")
+        
+        total_consolidated = report_meta.get("total_files", len(selected_paths)) if report_meta else len(selected_paths)
+        read_errors = tuple(report_meta.get("read_errors", [])) if report_meta else ()
+        profile_label = getattr(file_filter, 'profile', 'audit').upper()
+        
+        if zip_created:
+            msg = f"Relatórios ({project_name}.txt e project.txt) e ZIP ({project_name}.zip) criados com sucesso! [Perfil: {profile_label} | {total_consolidated} arquivos consolidados]"
+        else:
+            msg = f"Relatórios ({project_name}.txt e project.txt) criados com sucesso! (ZIP não gerado: nenhum arquivo elegível) [Perfil: {profile_label} | {total_consolidated} arquivos]"
+            
+        if warnings:
+            msg += f" | {' | '.join(warnings)}"
+
+        return ExportResult(
+            success=True,
+            named_report_path=named_report_path,
+            legacy_report_path=legacy_report_path,
+            zip_path=actual_zip_path,
+            total_files=total_consolidated,
+            read_errors=read_errors,
+            warnings=tuple(warnings),
+            message=msg
+        )
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/core/tree_formatter.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
 from collections import defaultdict
@@ -641,6 +2667,7 @@ class TreeFormatter:
             is_dir = os.path.isdir(p)
             children_map[current_parent][leaf_name] = (leaf_name, rel, is_dir)
         
+        tree_counter = [0]
         def build_tree(current_rel_path: str, prefix: str):
             items_dict = children_map.get(current_rel_path, {})
             # Converte para lista e ordena: primeiro pastas, depois arquivos (ordem alfabética)
@@ -648,7 +2675,8 @@ class TreeFormatter:
             items.sort(key=lambda x: (not x[2], x[0].lower()))
             
             for i, (name, rel_path, is_dir) in enumerate(items):
-                if progress_callback:
+                tree_counter[0] += 1
+                if progress_callback and (tree_counter[0] == 1 or tree_counter[0] % 50 == 0):
                     progress_callback(1, 2, f"Formatando árvore: {name}")
                 is_last = (i == len(items) - 1)
                 connector = "└── " if is_last else "├── "
@@ -666,15 +2694,15 @@ class TreeFormatter:
         return "\n".join(tree_lines)
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/gui/__init__.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/gui/ignore_rules_widget.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import json
 import os
@@ -688,7 +2716,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QDir, Signal, QSortFilterProxyModel
 import fnmatch
 
-from config.settings import DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_FILES
+from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES, DIST_EXTRA_IGNORE_DIRS
 
 if getattr(sys, 'frozen', False):
     app_dir = os.path.dirname(sys.executable)
@@ -778,7 +2806,6 @@ class IgnoreRulesWidget(QWidget):
         top_layout.addLayout(btn_top_layout)
         
         self.fs_model = CheckableFileSystemModel()
-        self.fs_model.setRootPath("")
         self.fs_model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot | QDir.Hidden)
         
         self.tree_view = QTreeView()
@@ -835,6 +2862,7 @@ class IgnoreRulesWidget(QWidget):
         splitter.setStretchFactor(1, 1)
         main_layout.addWidget(splitter)
         
+        self._loading = False
         self.load_rules()
 
     def load_directory(self):
@@ -863,26 +2891,37 @@ class IgnoreRulesWidget(QWidget):
             self.tree_view.viewport().update()
 
     def load_rules(self):
+        self._loading = True
         for rw, txt, chk in self.ignore_rows:
             rw.deleteLater()
         self.ignore_rows.clear()
 
         rules_to_load = []
+        default_patterns = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES
+        dist_extra_lower = {d.lower() for d in DIST_EXTRA_IGNORE_DIRS}
         if os.path.exists(CONFIG_FILE):
             try:
                 with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                    rules_to_load = data.get("rules", [])
+                    raw_rules = data.get("rules", [])
+                    rules_to_load = [r for r in raw_rules if r.get("pattern", "").lower() not in dist_extra_lower]
+                existing_patterns = {r.get("pattern", "").lower() for r in rules_to_load}
+                for d in default_patterns:
+                    if d.lower() not in existing_patterns:
+                        rules_to_load.append({"pattern": d, "active": True})
             except Exception:
-                rules_to_load = [{"pattern": d, "active": True} for d in (DEFAULT_IGNORE_DIRS + DEFAULT_IGNORE_FILES)]
+                rules_to_load = [{"pattern": d, "active": True} for d in default_patterns]
         else:
-            rules_to_load = [{"pattern": d, "active": True} for d in (DEFAULT_IGNORE_DIRS + DEFAULT_IGNORE_FILES)]
+            rules_to_load = [{"pattern": d, "active": True} for d in default_patterns]
 
         for rule in rules_to_load:
             self.add_exception_row(rule["pattern"], rule["active"])
 
         if not rules_to_load:
             self.add_exception_row("", True)
+            
+        self._loading = False
+        self._update_proxy_filters()
 
     def save_rules(self):
         rules = []
@@ -937,6 +2976,8 @@ class IgnoreRulesWidget(QWidget):
                 break
 
     def _update_proxy_filters(self):
+        if getattr(self, '_loading', False):
+            return
         if hasattr(self, 'proxy_model'):
             self.proxy_model.set_ignore_patterns(self.get_ignore_patterns())
 
@@ -958,29 +2999,41 @@ class IgnoreRulesWidget(QWidget):
 
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/gui/main_window.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import os
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QTreeView, QFileDialog, QMessageBox, QProgressBar,
-    QApplication, QStyle, QTabWidget, QLineEdit, QComboBox, QScrollArea
+    QApplication, QStyle, QTabWidget, QComboBox
 )
 from PySide6.QtGui import QStandardItemModel, QStandardItem
 from PySide6.QtCore import Qt
 
-from core.models import FileNode
+from core.models import FileNode, ExportResult
+from core.scanner import Scanner
+from core.report import ReportGenerator
+from core.compressor import Compressor
+from core.services import ExportProjectService
 from gui.workers import ScanWorker, ProcessWorker
+from gui.ignore_rules_widget import IgnoreRulesWidget
+from version import __version__, __app_name__
+from config.settings import is_test_file
+from config.profiles import PROFILES, ProfileName
+from core.filters import create_file_filter
+
+ROLE_IS_DIR = Qt.UserRole + 2
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, default_profile: str = "audit"):
         super().__init__()
-        self.setWindowTitle("Update Project - Packer & Documenter")
-        self.resize(800, 600)
+        self.setWindowTitle(f"{__app_name__} v{__version__} - Context Packer & Auditor")
+        self.resize(850, 620)
 
         self.root_path = ""
+        self.default_profile = default_profile
         self.tree_model = QStandardItemModel()
         self.tree_model.setHorizontalHeaderLabels(["Nome do Arquivo/Pasta"])
         self.tree_model.itemChanged.connect(self._on_item_changed)
@@ -997,20 +3050,20 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs)
 
-        # Tab 1: Compactador
+        # Tab 1: Compactador e Auditor
         self.tab_packer = QWidget()
         self._setup_tab_packer()
-        self.tabs.addTab(self.tab_packer, "Compactador")
+        self.tabs.addTab(self.tab_packer, "Empacotador e Auditoria")
 
         # Tab 2: Configurações / Exceções
         self.tab_config = QWidget()
         self._setup_tab_config()
-        self.tabs.addTab(self.tab_config, "Exceções de Compactação")
+        self.tabs.addTab(self.tab_config, "Regras de Exceção")
 
     def _setup_tab_packer(self):
         layout = QVBoxLayout(self.tab_packer)
 
-        # Top Bar
+        # Top Bar: Seleção de Pasta
         top_layout = QHBoxLayout()
         self.btn_open = QPushButton("Abrir Pasta do Projeto...")
         self.btn_open.clicked.connect(self.open_project)
@@ -1019,10 +3072,26 @@ class MainWindow(QMainWindow):
         top_layout.addWidget(self.lbl_path, 1)
         layout.addLayout(top_layout)
 
+        # Profile Bar: Seletor de Perfil (Auditoria vs Distribuição via OCP)
+        profile_layout = QHBoxLayout()
+        profile_label = QLabel("Perfil:")
+        profile_label.setStyleSheet("font-weight: bold;")
+        self.combo_profile = QComboBox()
+        for p_key, p_obj in PROFILES.items():
+            self.combo_profile.addItem(p_obj.label, p_key)
+        
+        if self.default_profile == ProfileName.DIST.value:
+            self.combo_profile.setCurrentIndex(1)
+            
+        self.combo_profile.currentIndexChanged.connect(self._on_profile_changed)
+        profile_layout.addWidget(profile_label)
+        profile_layout.addWidget(self.combo_profile, 1)
+        layout.addLayout(profile_layout)
+
         # Tree View
         self.tree_view = QTreeView()
         self.tree_view.setModel(self.tree_model)
-        self.tree_view.setColumnWidth(0, 400)
+        self.tree_view.setColumnWidth(0, 420)
         layout.addWidget(self.tree_view)
 
         # Status & Counts
@@ -1040,21 +3109,27 @@ class MainWindow(QMainWindow):
         self.progress_bar.setFixedHeight(10)
         layout.addWidget(self.progress_bar)
 
-        # Bottom Bar
-        self.btn_process = QPushButton("Compactar e Gerar Relatório")
+        # Bottom Bar: Ação Principal
+        self.btn_process = QPushButton("Gerar Contexto (.txt) e Compactar (.zip)")
         self.btn_process.clicked.connect(self.process_project)
         self.btn_process.setEnabled(False)
         layout.addWidget(self.btn_process)
 
     def _setup_tab_config(self):
         layout = QVBoxLayout(self.tab_config)
-        from gui.ignore_rules_widget import IgnoreRulesWidget
         self.ignore_rules_widget = IgnoreRulesWidget()
         self.ignore_rules_widget.rules_saved.connect(self._on_rules_saved)
         layout.addWidget(self.ignore_rules_widget)
 
     def get_ignore_patterns(self):
         return self.ignore_rules_widget.get_ignore_patterns()
+
+    def get_current_profile(self) -> str:
+        return self.combo_profile.currentData() or "audit"
+
+    def _on_profile_changed(self):
+        if self.root_path:
+            self._start_scan()
 
     def _on_rules_saved(self):
         if self.root_path:
@@ -1069,81 +3144,100 @@ class MainWindow(QMainWindow):
             self._start_scan()
 
     def _start_scan(self):
+        if hasattr(self, 'scan_worker') and self.scan_worker.isRunning():
+            self.scan_worker.blockSignals(True)
+            self.scan_worker.wait()
+
         self.btn_open.setEnabled(False)
         self.btn_process.setEnabled(False)
         self.tree_model.clear()
         self.tree_model.setHorizontalHeaderLabels(["Nome do Arquivo/Pasta"])
         self.tree_model.setSortRole(Qt.UserRole + 1)
-        self.progress_bar.setRange(0, 0) # Indeterminate
+        self.progress_bar.setRange(0, 0)
         
         self.path_to_item = {}
+        style = QApplication.style()
+        self.dir_icon = style.standardIcon(QStyle.SP_DirIcon)
+        self.file_icon = style.standardIcon(QStyle.SP_FileIcon)
         
         ignore_patterns = self.get_ignore_patterns()
-        
-        from config.settings import ALLOWED_EXTENSIONS, is_test_file
-        from core.filters import FileFilter
-        from core.scanner import Scanner
+        profile = self.get_current_profile()
 
-        file_filter = FileFilter(ignore_patterns, [], [], ALLOWED_EXTENSIONS)
+        file_filter = create_file_filter(
+            profile=profile,
+            custom_ignore_patterns=ignore_patterns,
+            root_path=self.root_path
+        )
         scanner = Scanner(self.root_path, file_filter, is_test_file)
 
+        self._last_total_files = 0
+        self._last_total_dirs = 0
         self.scan_worker = ScanWorker(scanner)
         self.scan_worker.progress.connect(self.lbl_status.setText)
-        self.scan_worker.item_found.connect(self._on_item_found)
-        self.scan_worker.finished.connect(self._on_scan_finished)
+        self.scan_worker.scan_state.connect(self._on_scan_state_updated)
+        self.scan_worker.scan_completed.connect(self._on_scan_finished)
         self.scan_worker.start()
 
-    def _on_item_found(self, parent_path: str, full_path: str, is_dir: bool, name: str):
-        item = QStandardItem(name)
+    def _on_scan_state_updated(self, event):
+        """Recebe o contrato ScanProgressEvent e sincroniza contadores e status em tempo real."""
+        self._last_total_files = event.total_files
+        self._last_total_dirs = event.total_dirs
+        self.lbl_counts.setText(f"Pastas: {event.total_dirs} | Arquivos: {event.total_files}")
+        if event.phase.value == "SCANNING":
+            self.lbl_status.setText(f"Escaneando ({event.total_files} arq / {event.total_dirs} pastas) -> {event.current_item}")
+
+    def _populate_tree_node(self, node: FileNode, parent_item: QStandardItem = None):
+        item = QStandardItem(node.name)
         item.setCheckable(True)
         item.setCheckState(Qt.Checked)
         item.setEditable(False)
         
-        # Sort key para pastas virem primeiro
-        sort_key = f"0_{name.lower()}" if is_dir else f"1_{name.lower()}"
+        sort_key = f"0_{node.name.lower()}" if node.is_dir else f"1_{node.name.lower()}"
         item.setData(sort_key, Qt.UserRole + 1)
-        item.setData(full_path, Qt.UserRole)
+        item.setData(node.path, Qt.UserRole)
+        # Substitui verificação baseada em string por dado direto de tipo
+        item.setData(node.is_dir, ROLE_IS_DIR)
+        item.setIcon(self.dir_icon if node.is_dir else self.file_icon)
         
-        style = QApplication.style()
-        if is_dir:
-            item.setIcon(style.standardIcon(QStyle.SP_DirIcon))
-        else:
-            item.setIcon(style.standardIcon(QStyle.SP_FileIcon))
-            
-        if not parent_path: # Root node
+        if parent_item is None:
             self.tree_model.invisibleRootItem().appendRow(item)
-            self.path_to_item[full_path] = item
-            self.tree_view.expandToDepth(0)
         else:
-            parent_item = self.path_to_item.get(parent_path)
-            if parent_item:
-                parent_item.appendRow(item)
-                self.path_to_item[full_path] = item
+            parent_item.appendRow(item)
+            
+        self.path_to_item[node.path] = item
+        
+        for child in node.children:
+            self._populate_tree_node(child, item)
 
     def _on_scan_finished(self, root_node: FileNode):
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(1)
         
-        # Recupera as contagens do scanner que injetamos
-        total_files = self.scan_worker.scanner.total_files
-        total_dirs = self.scan_worker.scanner.total_dirs
-        
-        self.lbl_counts.setText(f"Pastas: {total_dirs} | Arquivos: {total_files}")
-        self.lbl_status.setText("Varredura concluída. Selecione os arquivos e clique em Compactar.")
-        
-        # Ordena a árvore inteira automaticamente
-        self.tree_model.sort(0, Qt.AscendingOrder)
+        if root_node:
+            self.tree_model.blockSignals(True)
+            self.tree_view.setUpdatesEnabled(False)
+            try:
+                self._populate_tree_node(root_node)
+                self.tree_view.expandToDepth(0)
+            finally:
+                self.tree_view.setUpdatesEnabled(True)
+                self.tree_model.blockSignals(False)
 
+        total_files = self._last_total_files
+        total_dirs = self._last_total_dirs
+        
+        self.lbl_counts.setText(f"Pastas: {total_dirs}/{total_dirs} | Arquivos: {total_files}/{total_files}")
+        self.lbl_status.setText(f"Sincronizado ({total_files} arquivos e {total_dirs} pastas). Pronto para gerar contexto.")
+        
         self.btn_open.setEnabled(True)
         self.btn_process.setEnabled(True)
 
     def _on_item_changed(self, item: QStandardItem):
-        """Propaga o check/uncheck para os filhos e atualiza o pai se necessário."""
+        """Propaga o check/uncheck para os filhos e atualiza contadores de selecionados."""
         self.tree_model.itemChanged.disconnect(self._on_item_changed)
         
         state = item.checkState()
         
-        # Propagar para baixo
         def set_children_state(parent: QStandardItem, s: Qt.CheckState):
             for row in range(parent.rowCount()):
                 child = parent.child(row)
@@ -1151,21 +3245,39 @@ class MainWindow(QMainWindow):
                 set_children_state(child, s)
         
         set_children_state(item, state)
-        
-        # Propagar para cima (Opcional: se todos os filhos desmarcados, desmarca o pai)
-        # Para manter a simplicidade e performance, vamos apenas propagar para baixo.
-        
         self.tree_model.itemChanged.connect(self._on_item_changed)
+        self._update_selected_counts()
+
+    def _update_selected_counts(self):
+        """Sincroniza o contador da barra de status com os itens atualmente marcados na árvore."""
+        sel_dirs = 0
+        sel_files = 0
+        
+        def count_checked(item: QStandardItem):
+            nonlocal sel_dirs, sel_files
+            path = item.data(Qt.UserRole)
+            is_dir = bool(item.data(ROLE_IS_DIR))
+            if item.checkState() == Qt.Checked and path != self.root_path:
+                if is_dir:
+                    sel_dirs += 1
+                else:
+                    sel_files += 1
+            for row in range(item.rowCount()):
+                count_checked(item.child(row))
+                
+        root_item = self.tree_model.item(0, 0)
+        if root_item:
+            count_checked(root_item)
+        total_files = getattr(self, '_last_total_files', sel_files)
+        total_dirs = getattr(self, '_last_total_dirs', sel_dirs)
+        self.lbl_counts.setText(f"Pastas: {sel_dirs}/{total_dirs} | Arquivos: {sel_files}/{total_files}")
 
     def process_project(self):
-        # Coletar caminhos selecionados
         selected_paths = []
         
         def collect_checked(item: QStandardItem):
             if item.checkState() == Qt.Checked:
                 selected_paths.append(item.data(Qt.UserRole))
-            # Mesmo se o pai estiver desmarcado, ele pode ter sido PartiallyChecked, mas 
-            # usando 2-states é mais simples. Vamos iterar sobre os filhos.
             for row in range(item.rowCount()):
                 collect_checked(item.child(row))
                 
@@ -1183,43 +3295,38 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
 
         ignore_patterns = self.get_ignore_patterns()
+        profile = self.get_current_profile()
 
-        from config.settings import ALLOWED_EXTENSIONS
-        from core.filters import FileFilter
-        from core.report import ReportGenerator
-        from core.compressor import Compressor
-        from core.services import ExportProjectService
-
-        file_filter = FileFilter(ignore_patterns, [], [], ALLOWED_EXTENSIONS)
+        file_filter = create_file_filter(
+            profile=profile,
+            custom_ignore_patterns=ignore_patterns,
+            root_path=self.root_path
+        )
         report_generator = ReportGenerator()
         compressor = Compressor()
         export_service = ExportProjectService(report_generator, compressor)
 
-        self.process_worker = ProcessWorker(export_service, self.root_path, selected_paths, file_filter)
+        self.process_worker = ProcessWorker(export_service, self.root_path, set(selected_paths), file_filter)
         self.process_worker.progress_text.connect(self.lbl_status.setText)
         self.process_worker.progress_value.connect(self.progress_bar.setValue)
-        self.process_worker.finished.connect(self._on_process_finished)
+        self.process_worker.process_completed.connect(self._on_process_finished)
         self.process_worker.start()
 
-    def _on_process_finished(self, success: bool, message: str):
+    def _on_process_finished(self, result: ExportResult):
         self.progress_bar.setValue(100)
         self.btn_open.setEnabled(True)
         self.btn_process.setEnabled(True)
-        self.lbl_status.setText("Pronto." if success else "Erro durante o processo.")
+        self.lbl_status.setText("Pronto." if result.success else "Erro durante o processo.")
         
-        if success:
-            QMessageBox.information(self, "Sucesso", message)
+        if result.success:
+            QMessageBox.information(self, "Sucesso", result.message)
         else:
-            QMessageBox.critical(self, "Erro", f"Ocorreu um erro:\n{message}")
+            QMessageBox.critical(self, "Erro", f"Ocorreu um erro:\n{result.message}")
 
 
-
-
-
-
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/gui/theme.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 DARK_STYLE = """
 QMainWindow, QMessageBox, QDialog {
@@ -1328,23 +3435,20 @@ QScrollArea > QWidget > QWidget {
 """
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/gui/workers.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
-import os
 from PySide6.QtCore import QThread, Signal
-from typing import List
-
-from core.scanner import Scanner
-from core.models import FileNode
-from core.compressor import Compressor
-from core.report import ReportGenerator
+from typing import Set, List
+from core.models import FileNode, ScanProgressEvent, ExportProgressEvent, ExportResult
+from core.contracts import FilePolicy
 
 class ScanWorker(QThread):
+    """Worker assíncrono para varredura sem bloquear a thread visual."""
     progress = Signal(str)
-    item_found = Signal(str, str, bool, str)
-    finished = Signal(FileNode)
+    scan_state = Signal(ScanProgressEvent)
+    scan_completed = Signal(object)  # Evita sobrepor QThread.finished
 
     def __init__(self, scanner):
         super().__init__()
@@ -1354,25 +3458,27 @@ class ScanWorker(QThread):
         try:
             self.progress.emit("Iniciando varredura...")
             
-            def prog_cb(msg):
-                self.progress.emit(msg)
+            def prog_cb(event):
+                if isinstance(event, ScanProgressEvent):
+                    self.scan_state.emit(event)
+                else:
+                    self.progress.emit(str(event))
                 
-            def item_cb(parent_path, full_path, is_dir, name):
-                self.item_found.emit(parent_path, full_path, is_dir, name)
-                
-            root_node = self.scanner.scan(prog_cb, item_cb)
-            self.finished.emit(root_node)
+            root_node = self.scanner.scan(prog_cb, None)
+            self.scan_completed.emit(root_node)
         except Exception as e:
             self.progress.emit(f"Erro na varredura: {str(e)}")
-            self.finished.emit(None)
+            self.scan_completed.emit(None)
 
 
 class ProcessWorker(QThread):
+    """Worker assíncrono para geração de relatório e compactação ZIP."""
     progress_text = Signal(str)
     progress_value = Signal(int)
-    finished = Signal(bool, str) # success, message
+    export_state = Signal(ExportProgressEvent)
+    process_completed = Signal(ExportResult)  # Evita sobrepor QThread.finished
 
-    def __init__(self, export_service, root_path: str, selected_paths: list, file_filter):
+    def __init__(self, export_service, root_path: str, selected_paths: Set[str], file_filter: FilePolicy):
         super().__init__()
         self.export_service = export_service
         self.root_path = root_path
@@ -1383,24 +3489,43 @@ class ProcessWorker(QThread):
         try:
             self.progress_value.emit(0)
             
-            def text_cb(msg): self.progress_text.emit(msg)
-            def val_cb(val): self.progress_value.emit(val)
+            def text_cb(msg: str):
+                self.progress_text.emit(msg)
+                
+            def val_cb(val: int):
+                self.progress_value.emit(val)
+                
+            def state_cb(event: ExportProgressEvent):
+                self.export_state.emit(event)
+                self.progress_value.emit(event.percent)
+                self.progress_text.emit(event.message)
 
-            success, msg = self.export_service.execute(
+            result = self.export_service.execute(
                 self.root_path, 
                 self.selected_paths, 
                 self.file_filter, 
-                text_cb, 
-                val_cb
+                progress_text_cb=text_cb, 
+                progress_val_cb=val_cb,
+                state_cb=state_cb
             )
-            self.finished.emit(success, msg)
+            self.process_completed.emit(result)
         except Exception as e:
-            self.finished.emit(False, f"Erro crítico: {str(e)}")
+            err_result = ExportResult(
+                success=False,
+                named_report_path="",
+                legacy_report_path="",
+                zip_path=None,
+                total_files=0,
+                read_errors=(),
+                warnings=(str(e),),
+                message=f"Erro crítico no processamento: {str(e)}"
+            )
+            self.process_completed.emit(err_result)
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/main.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 import sys
 import os
@@ -1410,14 +3535,14 @@ import argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from version import __version__, __app_name__
-from config.settings import ALLOWED_EXTENSIONS, DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_FILES, is_test_file
-from core.filters import FileFilter
+from config.settings import ALLOWED_EXTENSIONS, is_test_file
+from core.filters import create_file_filter
 from core.scanner import Scanner
 from core.report import ReportGenerator
 from core.compressor import Compressor
 from core.services import ExportProjectService
 
-def run_cli(target_dir: str):
+def run_cli(target_dir: str, profile: str = "audit"):
     root_path = os.path.abspath(target_dir)
     if not os.path.isdir(root_path):
         print(f"Erro: O diretório '{root_path}' não foi encontrado.")
@@ -1426,27 +3551,23 @@ def run_cli(target_dir: str):
     project_name = os.path.basename(os.path.normpath(root_path))
     print(f"==> {__app_name__} v{__version__}")
     print(f"==> Iniciando processamento do projeto: {project_name}")
+    print(f"==> Perfil de Exportação: {profile.upper()}")
     print(f"==> Diretório: {root_path}")
 
-    ignore_files = set(DEFAULT_IGNORE_FILES)
-    ignore_files.add(f"{project_name}.txt")
-    ignore_files.add(f"{project_name}.zip")
-    
-    file_filter = FileFilter(
-        ignore_patterns=[],
-        default_ignore_files=ignore_files,
-        default_ignore_dirs=set(DEFAULT_IGNORE_DIRS),
-        allowed_extensions=ALLOWED_EXTENSIONS
+    file_filter = create_file_filter(
+        profile=profile,
+        custom_ignore_patterns=[],
+        root_path=root_path
     )
 
     print("==> Escaneando arquivos do projeto...")
     scanner = Scanner(root_path, file_filter, is_test_file)
-    scanner.scan(progress_callback=lambda msg: print(f"    [SCAN] {msg}"))
+    scanner.scan(progress_callback=lambda ev: print(f"    [SCAN] Pastas: {ev.total_dirs} | Arquivos: {ev.total_files} -> {ev.current_item}") if hasattr(ev, 'current_item') else print(f"    [SCAN] {ev}"))
 
-    # Seleciona todos os arquivos encontrados recursivamente
+    # Seleciona todos os arquivos encontrados recursivamente respeitando as regras do perfil
     selected_paths = set()
     for root, dirs, files in os.walk(root_path):
-        # Filtra pastas ignoradas
+        # Filtra pastas ignoradas de acordo com o perfil
         dirs[:] = [d for d in dirs if not file_filter.should_ignore_dir(d)]
         for f in files:
             if not file_filter.should_ignore_file(f, is_test_file(f)):
@@ -1462,10 +3583,10 @@ def run_cli(target_dir: str):
     def print_val(val: int):
         pass
 
-    success, msg = service.execute(root_path, selected_paths, file_filter, print_text, print_val)
-    print(f"==> {msg}")
+    result = service.execute(root_path, selected_paths, file_filter, print_text, print_val)
+    print(f"==> {result.message}")
 
-def run_gui():
+def run_gui(profile: str = "audit"):
     from PySide6.QtWidgets import QApplication
     from PySide6.QtGui import QIcon
     from gui.main_window import MainWindow
@@ -1483,7 +3604,7 @@ def run_gui():
     if os.path.exists(icon_path):
         app.setWindowIcon(QIcon(icon_path))
     
-    window = MainWindow()
+    window = MainWindow(default_profile=profile)
     window.setWindowTitle(f"{__app_name__} v{__version__}")
     if os.path.exists(icon_path):
         window.setWindowIcon(QIcon(icon_path))
@@ -1491,36 +3612,442 @@ def run_gui():
     sys.exit(app.exec())
 
 def main():
-    parser = argparse.ArgumentParser(description=f"{__app_name__}: AI Codebase Context Packer & Project Archiver")
-    parser.add_argument("path", nargs="?", default=None, help="Caminho do projeto para processar via linha de comando (modo CLI)")
-    parser.add_argument("--cli", action="store_true", help="Força a execução via linha de comando no diretório atual")
-    parser.add_argument("-v", "--version", action="version", version=f"{__app_name__} {__version__}")
+    parser = argparse.ArgumentParser(
+        description=f"{__app_name__}: AI Codebase Context Packer & Project Archiver"
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=None,
+        help="Caminho do projeto para processar via linha de comando (modo CLI)"
+    )
+    parser.add_argument(
+        "--cli",
+        action="store_true",
+        help="Força a execução via linha de comando no diretório atual"
+    )
+    parser.add_argument(
+        "--profile",
+        choices=["audit", "dist"],
+        default="audit",
+        help="Perfil de exportação: 'audit' (completo com testes e docs para IA) ou 'dist' (distribuição enxuta)"
+    )
+    parser.add_argument(
+        "-v", "--version",
+        action="version",
+        version=f"{__app_name__} {__version__}"
+    )
 
     args = parser.parse_args()
 
     if args.path:
-        run_cli(args.path)
+        run_cli(args.path, profile=args.profile)
     elif args.cli:
-        run_cli(os.getcwd())
+        run_cli(os.getcwd(), profile=args.profile)
     else:
-        run_gui()
+        run_gui(profile=args.profile)
 
 if __name__ == "__main__":
     main()
 
 
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/requirements.txt
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
 
 PySide6>=6.5.0
 
 
-/* ---------------------------------------------------------------------- */
-// Arquivo: update-project/version.py
-/* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/__init__.py
+/* ---------------------------------------------------------------------------- */
 
-__version__ = "1.0.0"
+# tests/__init__.py
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/test_compressor.py
+/* ---------------------------------------------------------------------------- */
+
+import os
+import shutil
+import tempfile
+import zipfile
+import unittest
+from config.settings import ALLOWED_EXTENSIONS, DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_FILES
+from core.filters import FileFilter
+from core.compressor import Compressor
+
+class TestCompressor(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.mkdtemp(prefix="test_zip_")
+        
+        self.file1 = os.path.join(self.test_dir, "app.py")
+        with open(self.file1, "w", encoding="utf-8") as f:
+            f.write("# App Code\n")
+            
+        self.ignored = os.path.join(self.test_dir, ".env")
+        with open(self.ignored, "w", encoding="utf-8") as f:
+            f.write("SECRET_KEY=123\n")
+            
+        self.filter = FileFilter([], set(DEFAULT_IGNORE_FILES), set(DEFAULT_IGNORE_DIRS), ALLOWED_EXTENSIONS)
+        self.compressor = Compressor()
+
+    def tearDown(self):
+        shutil.rmtree(self.test_dir, ignore_errors=True)
+
+    def test_compress_creates_valid_zip_without_ignored_files(self):
+        zip_output = os.path.join(self.test_dir, "archive.zip")
+        selected = {self.file1, self.ignored}
+        
+        self.compressor.compress(self.test_dir, selected, self.filter, zip_output)
+        
+        self.assertTrue(os.path.exists(zip_output))
+        self.assertFalse(os.path.exists(zip_output + ".tmp")) # Escrita atômica limpa temporários
+        
+        with zipfile.ZipFile(zip_output, 'r') as z:
+            names = z.namelist()
+            self.assertIn("app.py", names)
+            # .env está na lista de DEFAULT_IGNORE_FILES e não deve ir para o ZIP
+            self.assertNotIn(".env", names)
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/test_filters.py
+/* ---------------------------------------------------------------------------- */
+
+import unittest
+from config.settings import ALLOWED_EXTENSIONS, DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_FILES, is_test_file
+from core.filters import FileFilter, create_file_filter
+
+class TestFileFilter(unittest.TestCase):
+    def setUp(self):
+        self.filter = FileFilter(
+            ignore_patterns=['*.bak', 'temp_*'],
+            default_ignore_files=set(DEFAULT_IGNORE_FILES),
+            default_ignore_dirs=set(DEFAULT_IGNORE_DIRS),
+            allowed_extensions=ALLOWED_EXTENSIONS
+        )
+
+    def test_should_ignore_default_dirs(self):
+        self.assertTrue(self.filter.should_ignore_dir('.git'))
+        self.assertTrue(self.filter.should_ignore_dir('node_modules'))
+        self.assertTrue(self.filter.should_ignore_dir('vendor'))
+        self.assertFalse(self.filter.should_ignore_dir('src'))
+        self.assertFalse(self.filter.should_ignore_dir('core'))
+
+    def test_should_ignore_default_files(self):
+        self.assertTrue(self.filter.should_ignore_file('.env'))
+        self.assertTrue(self.filter.should_ignore_file('project.txt'))
+        self.assertTrue(self.filter.should_ignore_file('cache.tmp'))
+        self.assertTrue(self.filter.should_ignore_file('backup-antigo.zip'))
+        self.assertTrue(self.filter.should_ignore_file('site-migration.wpress'))
+        self.assertFalse(self.filter.should_ignore_file('main.py'))
+        self.assertFalse(self.filter.should_ignore_file('index.php'))
+
+    def test_should_ignore_patterns(self):
+        self.assertTrue(self.filter.should_ignore_file('backup.bak'))
+        self.assertTrue(self.filter.should_ignore_file('temp_file.txt'))
+
+    def test_is_allowed_for_report(self):
+        # Arquivos minificados não devem ir para o relatório
+        self.assertFalse(self.filter.is_allowed_for_report('app.min.js'))
+        self.assertFalse(self.filter.is_allowed_for_report('style.min.css'))
+
+    def test_is_test_file_helper(self):
+        self.assertTrue(is_test_file('test_core.py'))
+        self.assertTrue(is_test_file('test-app.js'))
+        self.assertTrue(is_test_file('test.php'))
+        self.assertFalse(is_test_file('tester.py'))
+        self.assertFalse(is_test_file('main.py'))
+
+    def test_profiles_audit_vs_dist(self):
+        # Perfil audit (padrão): NÃO ignora a pasta tests
+        filter_audit = create_file_filter(profile="audit")
+        self.assertFalse(filter_audit.should_ignore_dir('tests'))
+        self.assertFalse(filter_audit.should_ignore_file('test_user.py', is_test=True))
+        self.assertTrue(filter_audit.should_ignore_dir('.git'))
+
+        # Perfil dist: IGNORA a pasta tests e arquivos de teste (tanto no should_ignore_file quanto no is_allowed_for_report)
+        filter_dist = create_file_filter(profile="dist")
+        self.assertTrue(filter_dist.should_ignore_dir('tests'))
+        self.assertTrue(filter_dist.should_ignore_file('test_user.py'))
+        self.assertTrue(filter_dist.should_ignore_dir('.git'))
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/test_parity.py
+/* ---------------------------------------------------------------------------- */
+
+import unittest
+from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES, DIST_EXTRA_IGNORE_DIRS
+from core.filters import create_file_filter
+
+class TestFilterParity(unittest.TestCase):
+    def test_default_ui_rules_do_not_hide_audit_dirs(self):
+        """Garante que as regras semeadas na GUI não excluem testes/docs no perfil audit."""
+        ui_default_patterns = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES
+        filter_gui_audit = create_file_filter(
+            profile="audit",
+            custom_ignore_patterns=ui_default_patterns,
+            root_path="dummy_project"
+        )
+        
+        # Em modo AUDIT, pastas como tests, docs, wiki e auditoria DEVEM ser mantidas
+        for d in ("tests", "docs", "wiki", "auditoria"):
+            self.assertFalse(
+                filter_gui_audit.should_ignore_dir(d),
+                f"Pasta '{d}' não pode ser ignorada no perfil audit na GUI!"
+            )
+            
+    def test_cli_and_gui_have_identical_audit_behavior(self):
+        """Comprova que CLI e GUI se comportam de forma 100% idêntica com regras padrão."""
+        ui_default_patterns = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES
+        filter_gui = create_file_filter(
+            profile="audit",
+            custom_ignore_patterns=ui_default_patterns,
+            root_path="dummy_project"
+        )
+        filter_cli = create_file_filter(
+            profile="audit",
+            custom_ignore_patterns=[],
+            root_path="dummy_project"
+        )
+        
+        # Diretórios padrão ignorados em ambos
+        for d in (".git", ".vscode", "node_modules", "__pycache__", "ai1wm-backups"):
+            self.assertTrue(filter_gui.should_ignore_dir(d))
+            self.assertTrue(filter_cli.should_ignore_dir(d))
+            
+        # Diretórios que devem ser mantidos em ambos no perfil audit
+        for d in ("tests", "docs", "wiki", "auditoria", "src", "core"):
+            self.assertFalse(filter_gui.should_ignore_dir(d))
+            self.assertFalse(filter_cli.should_ignore_dir(d))
+
+    def test_dist_profile_consistently_ignores_dist_extra(self):
+        """Verifica se no perfil dist as pastas extras são ignoradas tanto no CLI quanto na GUI."""
+        filter_dist = create_file_filter(
+            profile="dist",
+            custom_ignore_patterns=[],
+            root_path="dummy_project"
+        )
+        for d in ("tests", "docs", "wiki", "auditoria"):
+            self.assertTrue(filter_dist.should_ignore_dir(d))
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/test_report_generator.py
+/* ---------------------------------------------------------------------------- */
+
+import os
+import shutil
+import tempfile
+import unittest
+from config.settings import ALLOWED_EXTENSIONS, DEFAULT_IGNORE_DIRS, DEFAULT_IGNORE_FILES
+from core.filters import FileFilter
+from core.report import ReportGenerator
+
+class TestReportGenerator(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.mkdtemp(prefix="test_update_project_")
+        
+        # Cria arquivos fictícios para teste
+        self.sub_dir = os.path.join(self.test_dir, "app")
+        os.makedirs(self.sub_dir, exist_ok=True)
+        
+        self.file1 = os.path.join(self.test_dir, "main.py")
+        with open(self.file1, "w", encoding="utf-8") as f:
+            f.write("print('Hello World')\n")
+            
+        self.file2 = os.path.join(self.sub_dir, "service.php")
+        with open(self.file2, "w", encoding="utf-8") as f:
+            f.write("<?php echo 'Service';\n")
+            
+        self.filter = FileFilter([], set(DEFAULT_IGNORE_FILES), set(DEFAULT_IGNORE_DIRS), ALLOWED_EXTENSIONS)
+        self.generator = ReportGenerator()
+
+    def tearDown(self):
+        shutil.rmtree(self.test_dir, ignore_errors=True)
+
+    def test_generate_report_creates_structured_context(self):
+        output_txt = os.path.join(self.test_dir, "output.txt")
+        selected = {self.file1, self.file2}
+        
+        meta = self.generator.generate(self.test_dir, selected, self.filter, output_txt)
+        
+        self.assertTrue(os.path.exists(output_txt))
+        self.assertFalse(os.path.exists(output_txt + ".tmp")) # Escrita atômica limpa temporários
+        self.assertEqual(meta["total_files"], 2)
+        
+        with open(output_txt, "r", encoding="utf-8") as f:
+            content = f.read()
+            
+        # Verifica se o manifesto estruturado está presente
+        self.assertIn("/* PROJETO:", content)
+        self.assertIn("/* TOTAL DE ARQUIVOS CONSOLIDADOS: 2", content)
+        self.assertIn("/* PERFIL DE EXPORTAÇÃO: AUDIT", content)
+        self.assertIn("/* DIRETRIZES DE AUDITORIA PARA MODELOS DE IA", content)
+        
+        # Verifica se a árvore está presente
+        self.assertIn("📁 app/", content)
+        self.assertIn("🐘 service.php", content)
+        self.assertIn("🐍 main.py", content)
+        
+        # Verifica se o código dos arquivos foi embutido
+        self.assertIn("print('Hello World')", content)
+        self.assertIn("<?php echo 'Service';", content)
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/test_services.py
+/* ---------------------------------------------------------------------------- */
+
+import os
+import shutil
+import tempfile
+import unittest
+from core.filters import create_file_filter
+from core.report import ReportGenerator
+from core.compressor import Compressor
+from core.services import ExportProjectService
+from core.models import ExportResult, Phase
+
+class TestExportProjectService(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.mkdtemp(prefix="test_service_")
+        
+        self.file1 = os.path.join(self.test_dir, "index.php")
+        with open(self.file1, "w", encoding="utf-8") as f:
+            f.write("<?php echo 'Home';\n")
+            
+        self.filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        self.service = ExportProjectService(ReportGenerator(), Compressor())
+
+    def tearDown(self):
+        shutil.rmtree(self.test_dir, ignore_errors=True)
+
+    def test_service_executes_and_syncs_project_txt(self):
+        project_name = os.path.basename(os.path.normpath(self.test_dir))
+        named_txt = os.path.join(self.test_dir, f"{project_name}.txt")
+        legacy_txt = os.path.join(self.test_dir, "project.txt")
+        zip_path = os.path.join(self.test_dir, f"{project_name}.zip")
+        
+        logs = []
+        result = self.service.execute(
+            self.test_dir,
+            {self.file1},
+            self.filter,
+            progress_text_cb=lambda t: logs.append(t),
+            progress_val_cb=lambda v: None
+        )
+        
+        self.assertIsInstance(result, ExportResult)
+        self.assertTrue(result.success)
+        self.assertIn("criados com sucesso!", result.message)
+        self.assertIn("Perfil: AUDIT", result.message)
+        self.assertEqual(result.zip_path, zip_path)
+        
+        # Verifica se ambos os relatórios e o zip foram gerados
+        self.assertTrue(os.path.exists(named_txt))
+        self.assertTrue(os.path.exists(legacy_txt))
+        self.assertTrue(os.path.exists(zip_path))
+        
+        # Verifica se não ficaram arquivos .tmp residuais
+        self.assertFalse(os.path.exists(named_txt + ".tmp"))
+        self.assertFalse(os.path.exists(legacy_txt + ".tmp"))
+        self.assertFalse(os.path.exists(zip_path + ".tmp"))
+
+    def test_service_emits_export_progress_contract(self):
+        events = []
+        result = self.service.execute(
+            self.test_dir,
+            {self.file1},
+            self.filter,
+            state_cb=lambda ev: events.append(ev)
+        )
+        self.assertTrue(result.success)
+        self.assertTrue(len(events) >= 3)
+        phases = [e.phase for e in events]
+        self.assertIn(Phase.REPORT, phases)
+        self.assertIn(Phase.ZIP, phases)
+        self.assertEqual(events[-1].phase, Phase.COMPLETED)
+        self.assertEqual(events[-1].percent, 100)
+
+    def test_service_handles_empty_zip_gracefully(self):
+        """Se nenhum arquivo for compactável, o serviço deve sinalizar que o ZIP não foi criado."""
+        result = self.service.execute(
+            self.test_dir,
+            set(),  # Nenhum arquivo selecionado
+            self.filter
+        )
+        self.assertTrue(result.success)
+        self.assertIsNone(result.zip_path)
+        self.assertIn("ZIP não gerado", result.message)
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/tests/test_tree_formatter.py
+/* ---------------------------------------------------------------------------- */
+
+import os
+import unittest
+from core.tree_formatter import TreeFormatter
+
+class TestTreeFormatter(unittest.TestCase):
+    def test_icon_mapping(self):
+        self.assertEqual(TreeFormatter._get_icon_for_extension('script.py'), '🐍')
+        self.assertEqual(TreeFormatter._get_icon_for_extension('index.php'), '🐘')
+        self.assertEqual(TreeFormatter._get_icon_for_extension('schema.sql'), '🗄️')
+        self.assertEqual(TreeFormatter._get_icon_for_extension('data.json'), '📋')
+        self.assertEqual(TreeFormatter._get_icon_for_extension('unknown.xyz'), '📄')
+
+    def test_tree_structure_with_nested_ancestors(self):
+        root = os.path.abspath("dummy_project")
+        
+        # Simula arquivos aninhados em subpastas
+        selected = {
+            os.path.join(root, "src", "Core", "Kernel.php"),
+            os.path.join(root, "src", "Plugins", "hello.py"),
+            os.path.join(root, "README.md")
+        }
+        
+        tree = TreeFormatter.get_tree_string(root, selected)
+        
+        # O projeto raiz deve estar presente
+        self.assertIn("📦 dummy_project/", tree)
+        # As pastas ancestrais intermediárias devem ser criadas
+        self.assertIn("📁 src/", tree)
+        self.assertIn("📁 Core/", tree)
+        self.assertIn("📁 Plugins/", tree)
+        # Os arquivos com emojis devem estar presentes
+        self.assertIn("🐘 Kernel.php", tree)
+        self.assertIn("🐍 hello.py", tree)
+        self.assertIn("📝 README.md", tree)
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+/* ---------------------------------------------------------------------------- */
+// Arquivo: update-project/version.py
+/* ---------------------------------------------------------------------------- */
+
+__version__ = "1.2.0"
 __app_name__ = "Update-Project"
 
 

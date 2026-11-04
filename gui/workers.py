@@ -1,16 +1,13 @@
-import os
 from PySide6.QtCore import QThread, Signal
-from typing import List
-
-from core.scanner import Scanner
-from core.models import FileNode
-from core.compressor import Compressor
-from core.report import ReportGenerator
+from typing import Set, List
+from core.models import FileNode, ScanProgressEvent, ExportProgressEvent, ExportResult
+from core.contracts import FilePolicy
 
 class ScanWorker(QThread):
+    """Worker assíncrono para varredura sem bloquear a thread visual."""
     progress = Signal(str)
-    item_found = Signal(str, str, bool, str)
-    finished = Signal(FileNode)
+    scan_state = Signal(ScanProgressEvent)
+    scan_completed = Signal(object)  # Evita sobrepor QThread.finished
 
     def __init__(self, scanner):
         super().__init__()
@@ -20,25 +17,27 @@ class ScanWorker(QThread):
         try:
             self.progress.emit("Iniciando varredura...")
             
-            def prog_cb(msg):
-                self.progress.emit(msg)
+            def prog_cb(event):
+                if isinstance(event, ScanProgressEvent):
+                    self.scan_state.emit(event)
+                else:
+                    self.progress.emit(str(event))
                 
-            def item_cb(parent_path, full_path, is_dir, name):
-                self.item_found.emit(parent_path, full_path, is_dir, name)
-                
-            root_node = self.scanner.scan(prog_cb, item_cb)
-            self.finished.emit(root_node)
+            root_node = self.scanner.scan(prog_cb, None)
+            self.scan_completed.emit(root_node)
         except Exception as e:
             self.progress.emit(f"Erro na varredura: {str(e)}")
-            self.finished.emit(None)
+            self.scan_completed.emit(None)
 
 
 class ProcessWorker(QThread):
+    """Worker assíncrono para geração de relatório e compactação ZIP."""
     progress_text = Signal(str)
     progress_value = Signal(int)
-    finished = Signal(bool, str) # success, message
+    export_state = Signal(ExportProgressEvent)
+    process_completed = Signal(ExportResult)  # Evita sobrepor QThread.finished
 
-    def __init__(self, export_service, root_path: str, selected_paths: list, file_filter):
+    def __init__(self, export_service, root_path: str, selected_paths: Set[str], file_filter: FilePolicy):
         super().__init__()
         self.export_service = export_service
         self.root_path = root_path
@@ -49,16 +48,35 @@ class ProcessWorker(QThread):
         try:
             self.progress_value.emit(0)
             
-            def text_cb(msg): self.progress_text.emit(msg)
-            def val_cb(val): self.progress_value.emit(val)
+            def text_cb(msg: str):
+                self.progress_text.emit(msg)
+                
+            def val_cb(val: int):
+                self.progress_value.emit(val)
+                
+            def state_cb(event: ExportProgressEvent):
+                self.export_state.emit(event)
+                self.progress_value.emit(event.percent)
+                self.progress_text.emit(event.message)
 
-            success, msg = self.export_service.execute(
+            result = self.export_service.execute(
                 self.root_path, 
                 self.selected_paths, 
                 self.file_filter, 
-                text_cb, 
-                val_cb
+                progress_text_cb=text_cb, 
+                progress_val_cb=val_cb,
+                state_cb=state_cb
             )
-            self.finished.emit(success, msg)
+            self.process_completed.emit(result)
         except Exception as e:
-            self.finished.emit(False, f"Erro crítico: {str(e)}")
+            err_result = ExportResult(
+                success=False,
+                named_report_path="",
+                legacy_report_path="",
+                zip_path=None,
+                total_files=0,
+                read_errors=(),
+                warnings=(str(e),),
+                message=f"Erro crítico no processamento: {str(e)}"
+            )
+            self.process_completed.emit(err_result)

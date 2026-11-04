@@ -1,4 +1,5 @@
 import os
+import time
 from datetime import datetime
 from typing import Callable, List
 from core.tree_formatter import TreeFormatter
@@ -64,10 +65,13 @@ class ReportGenerator:
                 f_out.write("/* CONTEÚDO DOS ARQUIVOS CONSOLIDADOS DO PROJETO\n")
                 f_out.write("/* " + "="*76 + " */\n\n")
                 
+                last_emit = 0.0
                 for i, f_path in enumerate(files_to_read, 1):
                     relative_path = os.path.relpath(f_path, root_path).replace("\\", "/")
-                    if progress_callback:
-                        progress_callback(i, total_files, f"Lendo arquivo ({i}/{total_files}): {relative_path}")
+                    now = time.monotonic()
+                    if progress_callback and (i == 1 or i == total_files or (now - last_emit) >= 0.035):
+                        last_emit = now
+                        progress_callback(i, total_files, f"Lendo: {relative_path}")
                     
                     f_out.write("/* " + "-"*76 + " */\n")
                     f_out.write(f"// Arquivo: {project_name}/{relative_path}\n")
