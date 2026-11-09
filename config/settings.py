@@ -17,7 +17,7 @@ COMMON_IGNORE_DIRS = [
 
 # Diretórios extras ignorados exclusivamente no perfil 'dist' (distribuição enxuta)
 DIST_EXTRA_IGNORE_DIRS = [
-    'tests', 'auditoria', 'wiki', 'docs'
+    'tests', 'auditoria', 'wiki', 'docs', 'manual'
 ]
 
 # Compatibilidade retroativa
