@@ -12,7 +12,7 @@ ALLOWED_EXTENSIONS = (
 COMMON_IGNORE_DIRS = [
     '.git', '.vscode', '.idea', '__pycache__', 'node_modules', 'vendor',
     '.phpunit.cache', 'dist', 'build', '.system_generated', 'scratch', 'temp', 'storage',
-    '.kilo', '.gemini', 'ai1wm-backups', 'updraft', 'backups', 'backup'
+    '.kilo', '.gemini', 'ai1wm-backups', 'updraft', 'backups', 'backup', 'uploads'
 ]
 
 # Diretórios extras ignorados exclusivamente no perfil 'dist' (distribuição enxuta)
@@ -27,7 +27,8 @@ DEFAULT_IGNORE_DIRS = COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS
 COMMON_IGNORE_FILES = [
     'project.txt', '.env', 'database.sqlite', '.phpunit.result.cache',
     'update_project.py', '.DS_Store', 'Thumbs.db', 'installed.lock',
-    '*.zip', '*.rar', '*.7z', '*.tar', '*.gz', '*.tgz', '*.bz2', '*.xz', '*.wpress', '*.bak', '*.sql.gz'
+    '*.zip', '*.rar', '*.7z', '*.tar', '*.gz', '*.tgz', '*.bz2', '*.xz', '*.wpress', '*.bak', '*.sql.gz',
+    '*.phar', '*.pdf'
 ]
 
 DEFAULT_IGNORE_FILES = COMMON_IGNORE_FILES

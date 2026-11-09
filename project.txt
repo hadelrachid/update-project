@@ -1,9 +1,9 @@
 /* ============================================================================ */
 /* PROJETO: update-project
-/* DATA DE GERAÇÃO: 2026-11-03 23:19:46
+/* DATA DE GERAÇÃO: 2026-11-03 23:53:24
 /* PERFIL DE EXPORTAÇÃO: AUDIT
-/* TOTAL DE ARQUIVOS CONSOLIDADOS: 32
-/* FERRAMENTA: Update-Project v1.2.0 (Codebase Context Packer & Auditor)
+/* TOTAL DE ARQUIVOS CONSOLIDADOS: 31
+/* FERRAMENTA: Update-Project v1.1.0 (Codebase Context Packer & Auditor)
 /* FINALIDADE: Auditoria de código, revisão estática e contexto integral para IAs
 /* ---------------------------------------------------------------------------- */
 /* DIRETRIZES DE AUDITORIA PARA MODELOS DE IA (LLMs):
@@ -18,9 +18,6 @@
 /* ---------------------------------------------------------------------------- */
 
 📦 update-project/
-├── 📁 .github/
-│   └── 📁 workflows/
-│       └── ⚙️ tests.yml
 ├── 📁 auditoria/
 │   ├── 📝 ChatGPT.txt
 │   ├── 📝 Claude.txt
@@ -53,7 +50,6 @@
 │   ├── 🐍 test_report_generator.py
 │   ├── 🐍 test_services.py
 │   └── 🐍 test_tree_formatter.py
-├── 📄 .gitignore
 ├── 📄 icon.ico
 ├── 📄 LICENSE
 ├── 🐍 main.py
@@ -65,45 +61,6 @@
 /* ============================================================================ */
 /* CONTEÚDO DOS ARQUIVOS CONSOLIDADOS DO PROJETO
 /* ============================================================================ */
-
-/* ---------------------------------------------------------------------------- */
-// Arquivo: update-project/.github/workflows/tests.yml
-/* ---------------------------------------------------------------------------- */
-
-name: Tests
-
-on:
-  push:
-    branches: [ main ]
-    tags: [ 'v*' ]
-  pull_request:
-    branches: [ main ]
-
-jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ['3.10', '3.11', '3.12']
-
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Install Dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-
-    - name: Run Unit Tests
-      run: |
-        python -m unittest discover -s tests -t .
-
 
 /* ---------------------------------------------------------------------------- */
 // Arquivo: update-project/README.md
