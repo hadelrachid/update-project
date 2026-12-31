@@ -57,6 +57,13 @@ def run_cli(target_dir: str, profile: str = "audit"):
     result = service.execute(root_path, selected_paths, file_filter, print_text, print_val)
     print(f"==> {result.message}")
 
+def run_mcp():
+    from core.mcp_server import McpServer
+
+    server = McpServer()
+    server.serve_stdio()
+
+
 def run_gui(profile: str = "audit"):
     from PySide6.QtWidgets import QApplication
     from PySide6.QtGui import QIcon
@@ -98,6 +105,11 @@ def main():
         help="Força a execução via linha de comando no diretório atual"
     )
     parser.add_argument(
+        "--mcp",
+        action="store_true",
+        help="Inicia o servidor MCP (Model Context Protocol) via stdio para integração direta com IAs"
+    )
+    parser.add_argument(
         "--profile",
         choices=["audit", "dist"],
         default="audit",
@@ -111,7 +123,9 @@ def main():
 
     args = parser.parse_args()
 
-    if args.path:
+    if args.mcp:
+        run_mcp()
+    elif args.path:
         run_cli(args.path, profile=args.profile)
     elif args.cli:
         run_cli(os.getcwd(), profile=args.profile)

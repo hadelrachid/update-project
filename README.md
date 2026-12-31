@@ -70,6 +70,26 @@ python main.py "C:\caminho\do\seu\projeto" --profile dist
 python main.py --version
 ```
 
+### 4. Integração Direta com IAs (Modo Servidor MCP — Sem API Key e Sem `.txt`)
+O Update-Project inclui um servidor **MCP (Model Context Protocol)** via `stdio` sem dependências extras. Com ele, IAs compatíveis (**Antigravity, Claude Desktop, Cursor, VS Code / Kilo Code**) leem a árvore filtrada, métricas e código-fonte de qualquer módulo diretamente em memória, sem gerar arquivos `.txt` no disco:
+
+```json
+{
+  "mcpServers": {
+    "update-project": {
+      "command": "python",
+      "args": ["D:/trabalhos/python/update-project/main.py", "--mcp"]
+    }
+  }
+}
+```
+
+Ferramentas expostas automaticamente para a IA:
+- `get_project_tree` — árvore hierárquica filtrada por perfil (`audit`/`dist`) e subpastas.
+- `get_project_stats` — contagem por extensão, tamanho total e maiores arquivos do projeto.
+- `list_project_files` — lista limpa de caminhos relativos.
+- `get_module_context` — contexto consolidado em memória por módulo (`subpaths`) com proteção de limite de caracteres.
+
 ---
 
 ## 🧪 Testes Automatizados

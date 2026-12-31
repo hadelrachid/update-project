@@ -1,0 +1,269 @@
+import os
+from collections import Counter
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from config.settings import is_test_file
+from core.contracts import FilePolicy
+from core.models import FileNode
+from core.scanner import Scanner
+from core.tree_formatter import TreeFormatter
+from version import __app_name__, __version__
+
+
+class ContextBuilder:
+    """
+    Construtor em memória de árvore, estatísticas e contexto consolidado de projetos.
+    Reutilizado por integrações (como o servidor MCP) sem necessidade de gravar arquivos .txt no disco.
+    """
+
+    def _validate_root(self, root_path: str) -> str:
+        if not root_path or not root_path.strip():
+            raise ValueError("O caminho do projeto (path) não pode ser vazio.")
+        real_root = os.path.realpath(os.path.abspath(root_path))
+        if not os.path.isdir(real_root):
+            raise FileNotFoundError(f"Diretório não encontrado: {root_path}")
+        return real_root
+
+    def _resolve_subpaths(self, real_root: str, subpaths: Optional[List[str]]) -> Optional[List[str]]:
+        if not subpaths:
+            return None
+        resolved: List[str] = []
+        root_prefix = real_root if real_root.endswith(os.sep) else real_root + os.sep
+        for sp in subpaths:
+            if not sp or not str(sp).strip():
+                continue
+            candidate = os.path.realpath(os.path.join(real_root, sp))
+            if candidate != real_root and not candidate.startswith(root_prefix):
+                raise ValueError(f"Subcaminho fora da raiz do projeto não permitido: {sp}")
+            if not os.path.exists(candidate):
+                raise FileNotFoundError(f"Subcaminho não encontrado no projeto: {sp}")
+            resolved.append(candidate)
+        return resolved or None
+
+    def _matches_subpaths(self, file_path: str, resolved_subpaths: Optional[List[str]]) -> bool:
+        if not resolved_subpaths:
+            return True
+        real_file = os.path.realpath(file_path)
+        for sp in resolved_subpaths:
+            if real_file == sp:
+                return True
+            sp_prefix = sp if sp.endswith(os.sep) else sp + os.sep
+            if real_file.startswith(sp_prefix):
+                return True
+        return False
+
+    def collect_paths(
+        self,
+        root_path: str,
+        file_filter: FilePolicy,
+        subpaths: Optional[List[str]] = None,
+    ) -> Tuple[str, Set[str], int, int]:
+        """Escaneia o projeto respeitando FilePolicy e retorna (real_root, selected_paths, total_dirs, total_files)."""
+        real_root = self._validate_root(root_path)
+        resolved_subpaths = self._resolve_subpaths(real_root, subpaths)
+
+        scanner = Scanner(real_root, file_filter, is_test_file)
+        root_node = scanner.scan()
+
+        selected_paths: Set[str] = set()
+        matched_dirs = 0
+        matched_files = 0
+
+        def walk_node(node: FileNode):
+            nonlocal matched_dirs, matched_files
+            for child in node.children:
+                if child.is_dir:
+                    if self._matches_subpaths(child.path, resolved_subpaths):
+                        matched_dirs += 1
+                    walk_node(child)
+                else:
+                    if self._matches_subpaths(child.path, resolved_subpaths):
+                        selected_paths.add(child.path)
+                        matched_files += 1
+
+        walk_node(root_node)
+        return real_root, selected_paths, matched_dirs, matched_files
+
+    def build_tree(
+        self,
+        root_path: str,
+        file_filter: FilePolicy,
+        subpaths: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        real_root, selected_paths, total_dirs, total_files = self.collect_paths(
+            root_path, file_filter, subpaths=subpaths
+        )
+        tree_str = TreeFormatter.get_tree_string(real_root, selected_paths)
+        return {
+            "project": os.path.basename(os.path.normpath(real_root)),
+            "root_path": real_root,
+            "profile": getattr(file_filter, "profile", "audit").upper(),
+            "total_dirs": total_dirs,
+            "total_files": total_files,
+            "tree": tree_str,
+        }
+
+    def list_files(
+        self,
+        root_path: str,
+        file_filter: FilePolicy,
+        subpaths: Optional[List[str]] = None,
+        extensions: Optional[List[str]] = None,
+        only_reportable: bool = False,
+    ) -> Dict[str, Any]:
+        real_root, selected_paths, _, _ = self.collect_paths(
+            root_path, file_filter, subpaths=subpaths
+        )
+        norm_exts = None
+        if extensions:
+            norm_exts = tuple(e.lower() if e.startswith(".") else f".{e.lower()}" for e in extensions)
+
+        rel_files: List[str] = []
+        for path in sorted(selected_paths):
+            if only_reportable and not file_filter.is_allowed_for_report(path):
+                continue
+            if norm_exts and not path.lower().endswith(norm_exts):
+                continue
+            rel_files.append(os.path.relpath(path, real_root).replace("\\", "/"))
+
+        return {
+            "project": os.path.basename(os.path.normpath(real_root)),
+            "profile": getattr(file_filter, "profile", "audit").upper(),
+            "total": len(rel_files),
+            "files": rel_files,
+        }
+
+    def build_stats(
+        self,
+        root_path: str,
+        file_filter: FilePolicy,
+        subpaths: Optional[List[str]] = None,
+        top_n: int = 10,
+    ) -> Dict[str, Any]:
+        real_root, selected_paths, total_dirs, total_files = self.collect_paths(
+            root_path, file_filter, subpaths=subpaths
+        )
+        ext_counts: Counter = Counter()
+        total_bytes = 0
+        sized_files: List[Tuple[int, str]] = []
+
+        for path in selected_paths:
+            ext = os.path.splitext(path)[1].lower() or "(sem extensão)"
+            ext_counts[ext] += 1
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                size = 0
+            total_bytes += size
+            rel = os.path.relpath(path, real_root).replace("\\", "/")
+            sized_files.append((size, rel))
+
+        sized_files.sort(key=lambda item: item[0], reverse=True)
+        largest = [
+            {"path": rel, "bytes": size, "kb": round(size / 1024, 2)}
+            for size, rel in sized_files[: max(1, top_n)]
+        ]
+
+        return {
+            "project": os.path.basename(os.path.normpath(real_root)),
+            "root_path": real_root,
+            "profile": getattr(file_filter, "profile", "audit").upper(),
+            "total_dirs": total_dirs,
+            "total_files": total_files,
+            "total_bytes": total_bytes,
+            "total_mb": round(total_bytes / (1024 * 1024), 2),
+            "by_extension": dict(ext_counts.most_common()),
+            "largest_files": largest,
+        }
+
+    def build_context(
+        self,
+        root_path: str,
+        file_filter: FilePolicy,
+        subpaths: Optional[List[str]] = None,
+        max_chars: int = 200_000,
+        include_tree: bool = True,
+    ) -> Dict[str, Any]:
+        """Monta o contexto estruturado de auditoria em memória, com limite seguro de caracteres."""
+        real_root, selected_paths, _, _ = self.collect_paths(
+            root_path, file_filter, subpaths=subpaths
+        )
+        files_to_read = sorted(p for p in selected_paths if file_filter.is_allowed_for_report(p))
+        project_name = os.path.basename(os.path.normpath(real_root))
+        profile_name = getattr(file_filter, "profile", "audit").upper()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        parts: List[str] = []
+        parts.append(
+            "/* " + "=" * 76 + " */\n"
+            f"/* PROJETO: {project_name}\n"
+            f"/* DATA DE GERAÇÃO: {now_str}\n"
+            f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
+            f"/* ESCOPO: {', '.join(subpaths) if subpaths else 'PROJETO COMPLETO'}\n"
+            f"/* TOTAL DE ARQUIVOS ELEGÍVEIS: {len(files_to_read)}\n"
+            f"/* FERRAMENTA: {__app_name__} v{__version__} (MCP In-Memory Context)\n"
+            "/* " + "=" * 76 + " */\n\n"
+        )
+
+        if include_tree:
+            tree_str = TreeFormatter.get_tree_string(real_root, set(files_to_read))
+            parts.append(
+                "/* " + "-" * 76 + " */\n"
+                "/* ESTRUTURA DO ESCOPO\n"
+                "/* " + "-" * 76 + " */\n\n"
+                f"{tree_str}\n\n"
+            )
+
+        current_len = sum(len(p) for p in parts)
+        included_files: List[str] = []
+        omitted_files: List[str] = []
+        read_errors: List[Tuple[str, str]] = []
+        truncated = False
+
+        for f_path in files_to_read:
+            rel_path = os.path.relpath(f_path, real_root).replace("\\", "/")
+            try:
+                with open(f_path, "r", encoding="utf-8", errors="ignore") as f_in:
+                    content = f_in.read()
+            except Exception as exc:
+                read_errors.append((rel_path, str(exc)))
+                content = f"// [Erro de leitura no arquivo: {exc}]"
+
+            block = (
+                "/* " + "-" * 76 + " */\n"
+                f"// Arquivo: {project_name}/{rel_path}\n"
+                "/* " + "-" * 76 + " */\n\n"
+                f"{content}\n\n"
+            )
+
+            if max_chars and max_chars > 0 and (current_len + len(block) > max_chars):
+                truncated = True
+                omitted_files.append(rel_path)
+                continue
+
+            parts.append(block)
+            current_len += len(block)
+            included_files.append(rel_path)
+
+        if truncated:
+            omitted_preview = "\n".join(f"  - {p}" for p in omitted_files)
+            parts.append(
+                "\n/* " + "!" * 76 + " */\n"
+                f"/* LIMITE DE CARACTERES ATINGIDO ({max_chars} chars).\n"
+                f"/* Incluídos: {len(included_files)} | Omitidos: {len(omitted_files)}\n"
+                "/* Para ler os arquivos omitidos, chame get_module_context especificando subpaths:\n"
+                f"{omitted_preview}\n"
+                "/* " + "!" * 76 + " */\n"
+            )
+
+        return {
+            "project": project_name,
+            "profile": profile_name,
+            "included_count": len(included_files),
+            "omitted_count": len(omitted_files),
+            "omitted_files": omitted_files,
+            "truncated": truncated,
+            "read_errors": read_errors,
+            "context": "".join(parts),
+        }
