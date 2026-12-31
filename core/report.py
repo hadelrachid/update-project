@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Callable, List
 from core.tree_formatter import TreeFormatter
 from core.filters import FileFilter
+from core.fs_utils import atomic_replace, safe_remove
 from version import __version__, __app_name__
 
 class ReportGenerator:
@@ -86,14 +87,10 @@ class ReportGenerator:
                         f_out.write(f"// [Erro de leitura no arquivo: {e}]\n\n")
             
             # Se a gravação foi bem-sucedida, substitui o arquivo final atomicamente
-            os.replace(temp_output, output_file)
+            atomic_replace(temp_output, output_file)
             
         except Exception:
-            if os.path.exists(temp_output):
-                try:
-                    os.remove(temp_output)
-                except OSError:
-                    pass
+            safe_remove(temp_output)
             raise
 
         return {

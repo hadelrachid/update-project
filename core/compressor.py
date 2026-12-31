@@ -3,6 +3,7 @@ import time
 import zipfile
 from typing import Set, Callable, Optional
 from core.contracts import FilePolicy
+from core.fs_utils import atomic_replace, safe_remove
 
 class Compressor:
     """Implementa CompressorProtocol para criar pacotes ZIP com integridade atômica."""
@@ -68,13 +69,9 @@ class Compressor:
                     compress_type = zipfile.ZIP_STORED if ext in self.ALREADY_COMPRESSED_EXTS else zipfile.ZIP_DEFLATED
                     zipf.write(file_path, arcname, compress_type=compress_type)
 
-            os.replace(temp_zip_path, output_zip_path)
+            atomic_replace(temp_zip_path, output_zip_path)
             return True
             
         except Exception:
-            if os.path.exists(temp_zip_path):
-                try:
-                    os.remove(temp_zip_path)
-                except OSError:
-                    pass
+            safe_remove(temp_zip_path)
             raise

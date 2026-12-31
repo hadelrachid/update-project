@@ -1,6 +1,6 @@
 import fnmatch
 import os
-from typing import List, Set, Tuple, Optional, Union
+from typing import Iterable, List, Set, Tuple, Optional, Union
 from config.settings import ALLOWED_EXTENSIONS, is_test_file
 from config.profiles import ExportProfile, get_profile
 
@@ -65,12 +65,18 @@ class FileFilter:
 def create_file_filter(
     profile: Union[str, ExportProfile] = "audit",
     custom_ignore_patterns: Optional[List[str]] = None,
-    root_path: str = ""
+    root_path: str = "",
+    disabled_default_patterns: Optional[Iterable[str]] = None
 ) -> FileFilter:
     """Fábrica centralizada para garantir paridade total entre CLI e GUI."""
     profile_obj = get_profile(profile)
     ignore_dirs = set(profile_obj.ignore_dirs)
     ignore_files = set(profile_obj.ignore_files)
+
+    if disabled_default_patterns:
+        disabled_lower = {str(p).strip().lower() for p in disabled_default_patterns if str(p).strip()}
+        ignore_dirs = {d for d in ignore_dirs if d.lower() not in disabled_lower}
+        ignore_files = {f for f in ignore_files if f.lower() not in disabled_lower}
     
     if root_path:
         project_name = os.path.basename(os.path.normpath(root_path))

@@ -1,4 +1,5 @@
 import os
+from typing import List, Optional, Tuple
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QTreeView, QFileDialog, QMessageBox, QProgressBar,
@@ -17,18 +18,35 @@ from gui.ignore_rules_widget import IgnoreRulesWidget
 from version import __version__, __app_name__
 from config.settings import is_test_file
 from config.profiles import PROFILES, ProfileName
+from config.preferences import (
+    get_last_project_dir,
+    load_project_prefs,
+    normalize_rel_path,
+    save_project_prefs,
+    set_last_project_dir,
+)
 from core.filters import create_file_filter
 
 ROLE_IS_DIR = Qt.UserRole + 2
 
 class MainWindow(QMainWindow):
-    def __init__(self, default_profile: str = "audit"):
+    def __init__(
+        self,
+        default_profile: str = "audit",
+        preferences_path: Optional[str] = None,
+        auto_restore_last: bool = True,
+    ):
         super().__init__()
         self.setWindowTitle(f"{__app_name__} v{__version__} - Context Packer & Auditor")
         self.resize(850, 620)
 
         self.root_path = ""
         self.default_profile = default_profile
+        self.preferences_path = preferences_path
+        self.path_to_item = {}
+        style = QApplication.style()
+        self.dir_icon = style.standardIcon(QStyle.SP_DirIcon)
+        self.file_icon = style.standardIcon(QStyle.SP_FileIcon)
         self.tree_model = QStandardItemModel()
         self.tree_model.setHorizontalHeaderLabels(["Nome do Arquivo/Pasta"])
         self.tree_model.itemChanged.connect(self._on_item_changed)
@@ -36,6 +54,11 @@ class MainWindow(QMainWindow):
         self.ignore_rows = []
 
         self._setup_ui()
+
+        if auto_restore_last:
+            last_dir = get_last_project_dir(preferences_path=self.preferences_path)
+            if last_dir and os.path.isdir(last_dir):
+                self._load_project_directory(last_dir)
 
     def _setup_ui(self):
         central_widget = QWidget()
@@ -112,31 +135,52 @@ class MainWindow(QMainWindow):
 
     def _setup_tab_config(self):
         layout = QVBoxLayout(self.tab_config)
-        self.ignore_rules_widget = IgnoreRulesWidget()
+        self.ignore_rules_widget = IgnoreRulesWidget(preferences_path=self.preferences_path)
         self.ignore_rules_widget.rules_saved.connect(self._on_rules_saved)
         layout.addWidget(self.ignore_rules_widget)
 
     def get_ignore_patterns(self):
         return self.ignore_rules_widget.get_ignore_patterns()
 
+    def get_disabled_default_patterns(self):
+        return self.ignore_rules_widget.get_disabled_default_patterns()
+
     def get_current_profile(self) -> str:
         return self.combo_profile.currentData() or "audit"
 
     def _on_profile_changed(self):
         if self.root_path:
+            self._save_current_project_prefs(include_excluded=False)
             self._start_scan()
 
     def _on_rules_saved(self):
         if self.root_path:
             self._start_scan()
 
+    def _load_project_directory(self, directory: str):
+        self.root_path = os.path.normpath(directory)
+        self.lbl_path.setText(self.root_path)
+        self.ignore_rules_widget.set_directory(self.root_path)
+
+        prefs = load_project_prefs(self.root_path, preferences_path=self.preferences_path)
+        saved_profile = prefs.get("profile")
+        if saved_profile in PROFILES:
+            idx = self.combo_profile.findData(saved_profile)
+            if idx >= 0:
+                self.combo_profile.blockSignals(True)
+                self.combo_profile.setCurrentIndex(idx)
+                self.combo_profile.blockSignals(False)
+
+        set_last_project_dir(self.root_path, preferences_path=self.preferences_path)
+        self._start_scan()
+
     def open_project(self):
-        directory = QFileDialog.getExistingDirectory(self, "Selecione a Pasta do Projeto")
+        initial_dir = self.root_path or get_last_project_dir(preferences_path=self.preferences_path)
+        if initial_dir and not os.path.isdir(initial_dir):
+            initial_dir = ""
+        directory = QFileDialog.getExistingDirectory(self, "Selecione a Pasta do Projeto", initial_dir)
         if directory:
-            self.root_path = os.path.normpath(directory)
-            self.lbl_path.setText(self.root_path)
-            self.ignore_rules_widget.set_directory(self.root_path)
-            self._start_scan()
+            self._load_project_directory(directory)
 
     def _start_scan(self):
         if hasattr(self, 'scan_worker') and self.scan_worker.isRunning():
@@ -156,12 +200,14 @@ class MainWindow(QMainWindow):
         self.file_icon = style.standardIcon(QStyle.SP_FileIcon)
         
         ignore_patterns = self.get_ignore_patterns()
+        disabled_defaults = self.get_disabled_default_patterns()
         profile = self.get_current_profile()
 
         file_filter = create_file_filter(
             profile=profile,
             custom_ignore_patterns=ignore_patterns,
-            root_path=self.root_path
+            root_path=self.root_path,
+            disabled_default_patterns=disabled_defaults,
         )
         scanner = Scanner(self.root_path, file_filter, is_test_file)
 
@@ -213,6 +259,7 @@ class MainWindow(QMainWindow):
             self.tree_view.setUpdatesEnabled(False)
             try:
                 self._populate_tree_node(root_node)
+                self._apply_saved_exclusions()
                 self.tree_view.expandToDepth(0)
             finally:
                 self.tree_view.setUpdatesEnabled(True)
@@ -220,28 +267,106 @@ class MainWindow(QMainWindow):
 
         total_files = self._last_total_files
         total_dirs = self._last_total_dirs
-        
-        self.lbl_counts.setText(f"Pastas: {total_dirs}/{total_dirs} | Arquivos: {total_files}/{total_files}")
+
+        self._update_selected_counts()
         self.lbl_status.setText(f"Sincronizado ({total_files} arquivos e {total_dirs} pastas). Pronto para gerar contexto.")
         
         self.btn_open.setEnabled(True)
         self.btn_process.setEnabled(True)
 
+    def _set_subtree_check_state(self, parent: QStandardItem, state: Qt.CheckState):
+        for row in range(parent.rowCount()):
+            child = parent.child(row)
+            child.setCheckState(state)
+            self._set_subtree_check_state(child, state)
+
+    def _apply_saved_exclusions(self):
+        """Restaura pastas e arquivos desmarcados anteriormente para a pasta atual."""
+        if not self.root_path:
+            return
+        prefs = load_project_prefs(self.root_path, preferences_path=self.preferences_path)
+        excluded_list = prefs.get("excluded_paths", [])
+        if not excluded_list:
+            return
+
+        if os.name == "nt":
+            excluded_lookup = {normalize_rel_path(p).lower() for p in excluded_list}
+        else:
+            excluded_lookup = {normalize_rel_path(p) for p in excluded_list}
+
+        root_item = self.tree_model.item(0, 0)
+        if not root_item:
+            return
+
+        def apply_recursive(item: QStandardItem):
+            path = item.data(Qt.UserRole)
+            if path and path != self.root_path:
+                rel = normalize_rel_path(os.path.relpath(path, self.root_path))
+                key = rel.lower() if os.name == "nt" else rel
+                if key in excluded_lookup:
+                    item.setCheckState(Qt.Unchecked)
+                    self._set_subtree_check_state(item, Qt.Unchecked)
+                    return
+            for row in range(item.rowCount()):
+                apply_recursive(item.child(row))
+
+        apply_recursive(root_item)
+
+    def _collect_excluded_rel_paths(self) -> List[str]:
+        """Coleta caminhos relativos desmarcados minimizando subárvores inteiras desmarcadas."""
+        if not self.root_path:
+            return []
+        root_item = self.tree_model.item(0, 0)
+        if not root_item:
+            return []
+
+        def collect(item: QStandardItem) -> Tuple[bool, List[str]]:
+            is_unchecked = item.checkState() != Qt.Checked
+            child_results = [collect(item.child(row)) for row in range(item.rowCount())]
+            all_children_unchecked = all(flag for flag, _ in child_results)
+
+            path = item.data(Qt.UserRole)
+            is_root = path == self.root_path
+
+            if not is_root and item.rowCount() > 0 and is_unchecked and all_children_unchecked:
+                rel = normalize_rel_path(os.path.relpath(path, self.root_path))
+                return True, ([rel] if rel else [])
+
+            if not is_root and item.rowCount() == 0:
+                if is_unchecked:
+                    rel = normalize_rel_path(os.path.relpath(path, self.root_path))
+                    return True, ([rel] if rel else [])
+                return False, []
+
+            collected: List[str] = []
+            for _, sub_paths in child_results:
+                collected.extend(sub_paths)
+            return (is_unchecked and all_children_unchecked), collected
+
+        _, excluded = collect(root_item)
+        return sorted(set(excluded))
+
+    def _save_current_project_prefs(self, include_excluded: bool = True):
+        if not self.root_path:
+            return
+        excluded = self._collect_excluded_rel_paths() if include_excluded else None
+        save_project_prefs(
+            self.root_path,
+            profile=self.get_current_profile(),
+            excluded_paths=excluded,
+            set_last_project=True,
+            preferences_path=self.preferences_path,
+        )
+
     def _on_item_changed(self, item: QStandardItem):
         """Propaga o check/uncheck para os filhos e atualiza contadores de selecionados."""
         self.tree_model.itemChanged.disconnect(self._on_item_changed)
-        
+
         state = item.checkState()
-        
-        def set_children_state(parent: QStandardItem, s: Qt.CheckState):
-            for row in range(parent.rowCount()):
-                child = parent.child(row)
-                child.setCheckState(s)
-                set_children_state(child, s)
-        
-        set_children_state(item, state)
+        self._set_subtree_check_state(item, state)
         self.tree_model.itemChanged.connect(self._on_item_changed)
         self._update_selected_counts()
+        self._save_current_project_prefs(include_excluded=True)
 
     def _update_selected_counts(self):
         """Sincroniza o contador da barra de status com os itens atualmente marcados na árvore."""
@@ -290,12 +415,14 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
 
         ignore_patterns = self.get_ignore_patterns()
+        disabled_defaults = self.get_disabled_default_patterns()
         profile = self.get_current_profile()
 
         file_filter = create_file_filter(
             profile=profile,
             custom_ignore_patterns=ignore_patterns,
-            root_path=self.root_path
+            root_path=self.root_path,
+            disabled_default_patterns=disabled_defaults,
         )
         report_generator = ReportGenerator()
         compressor = Compressor()

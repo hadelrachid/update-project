@@ -3,6 +3,7 @@ import shutil
 from typing import Callable, Optional, Set, Tuple
 from core.models import ExportProgressEvent, ExportResult, Phase
 from core.contracts import FilePolicy, ReportGeneratorProtocol, CompressorProtocol, ProgressSink
+from core.fs_utils import atomic_replace, safe_remove
 
 class ExportProjectService:
     """Caso de uso de aplicação para empacotamento e geração de documentação estruturada."""
@@ -61,13 +62,9 @@ class ExportProjectService:
         temp_legacy = legacy_report_path + ".tmp"
         try:
             shutil.copy2(named_report_path, temp_legacy)
-            os.replace(temp_legacy, legacy_report_path)
+            atomic_replace(temp_legacy, legacy_report_path)
         except Exception as e:
-            if os.path.exists(temp_legacy):
-                try:
-                    os.remove(temp_legacy)
-                except OSError:
-                    pass
+            safe_remove(temp_legacy)
             sync_warn = f"Aviso: Não foi possível sincronizar 'project.txt' ({e})"
             warnings.append(sync_warn)
             emit_state(Phase.SYNC, 1, 1, 50, "project.txt", sync_warn)

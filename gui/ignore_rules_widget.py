@@ -1,6 +1,4 @@
-import json
 import os
-import sys
 from PySide6.QtWidgets import (
     QFileSystemModel,
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
@@ -10,14 +8,14 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QDir, Signal, QSortFilterProxyModel
 import fnmatch
 
-from config.settings import COMMON_IGNORE_DIRS, COMMON_IGNORE_FILES, DIST_EXTRA_IGNORE_DIRS
+from config.preferences import (
+    get_disabled_default_patterns,
+    get_preferences_path,
+    load_global_rules,
+    save_global_rules,
+)
 
-if getattr(sys, 'frozen', False):
-    app_dir = os.path.dirname(sys.executable)
-else:
-    app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-CONFIG_FILE = os.path.join(app_dir, "ignore_rules.json")
+CONFIG_FILE = get_preferences_path()
 
 class CheckableFileSystemModel(QFileSystemModel):
     def __init__(self, parent=None):
@@ -72,8 +70,9 @@ class ExceptionFilterProxyModel(QSortFilterProxyModel):
 
 class IgnoreRulesWidget(QWidget):
     rules_saved = Signal()
-    def __init__(self):
+    def __init__(self, preferences_path=None):
         super().__init__()
+        self.preferences_path = preferences_path
         self.ignore_rows = []
         self._setup_ui()
 
@@ -171,18 +170,37 @@ class IgnoreRulesWidget(QWidget):
 
     def add_selected_from_tree(self):
         added_count = 0
-        for path in list(self.fs_model.checked_paths):
-            name = os.path.basename(path)
-            if name:
-                self.add_exception_row(name, True)
-                added_count += 1
-        
-        if added_count > 0:
-            QMessageBox.information(self, "Sucesso", f"{added_count} item(ns) adicionado(s) às exceções! Não esqueça de Salvar.")
-            self.fs_model.checked_paths.clear()
-            
+        existing_by_lower = {
+            txt.text().strip().lower(): chk
+            for _, txt, chk in self.ignore_rows
+            if txt.text().strip()
+        }
 
-            self.tree_view.viewport().update()
+        for path in list(self.fs_model.checked_paths):
+            name = os.path.basename(path).strip()
+            if not name:
+                continue
+            key = name.lower()
+            if key in existing_by_lower:
+                chk = existing_by_lower[key]
+                if not chk.isChecked():
+                    chk.setChecked(True)
+                    added_count += 1
+                continue
+            self.add_exception_row(name, True)
+            existing_by_lower[key] = self.ignore_rows[-1][2]
+            added_count += 1
+
+        self.fs_model.checked_paths.clear()
+        self.tree_view.viewport().update()
+
+        if added_count > 0:
+            self._persist_rules(emit_signal=True)
+            QMessageBox.information(
+                self,
+                "Sucesso",
+                f"{added_count} item(ns) adicionado(s) e salvo(s) nas exceções!",
+            )
 
     def load_rules(self):
         self._loading = True
@@ -190,47 +208,39 @@ class IgnoreRulesWidget(QWidget):
             rw.deleteLater()
         self.ignore_rows.clear()
 
-        rules_to_load = []
-        default_patterns = COMMON_IGNORE_DIRS + COMMON_IGNORE_FILES
-        dist_extra_lower = {d.lower() for d in DIST_EXTRA_IGNORE_DIRS}
-        if os.path.exists(CONFIG_FILE):
-            try:
-                with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    raw_rules = data.get("rules", [])
-                    rules_to_load = [r for r in raw_rules if r.get("pattern", "").lower() not in dist_extra_lower]
-                existing_patterns = {r.get("pattern", "").lower() for r in rules_to_load}
-                for d in default_patterns:
-                    if d.lower() not in existing_patterns:
-                        rules_to_load.append({"pattern": d, "active": True})
-            except Exception:
-                rules_to_load = [{"pattern": d, "active": True} for d in default_patterns]
-        else:
-            rules_to_load = [{"pattern": d, "active": True} for d in default_patterns]
-
+        rules_to_load = load_global_rules(preferences_path=self.preferences_path)
         for rule in rules_to_load:
             self.add_exception_row(rule["pattern"], rule["active"])
 
         if not rules_to_load:
             self.add_exception_row("", True)
-            
+
         self._loading = False
         self._update_proxy_filters()
 
-    def save_rules(self):
+    def _collect_rules(self):
         rules = []
         for rw, txt, chk in self.ignore_rows:
             pattern = txt.text().strip()
             if pattern:
                 rules.append({"pattern": pattern, "active": chk.isChecked()})
-        
+        return rules
+
+    def _persist_rules(self, emit_signal: bool = True) -> bool:
+        if getattr(self, "_loading", False):
+            return False
         try:
-            with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-                json.dump({"rules": rules}, f, indent=4)
-            QMessageBox.information(self, "Sucesso", "Regras salvas com sucesso!")
-            self.rules_saved.emit()
+            save_global_rules(self._collect_rules(), preferences_path=self.preferences_path)
+            if emit_signal:
+                self.rules_saved.emit()
+            return True
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Erro ao salvar regras: {e}")
+            return False
+
+    def save_rules(self):
+        if self._persist_rules(emit_signal=True):
+            QMessageBox.information(self, "Sucesso", "Regras salvas com sucesso!")
 
     def add_exception_row(self, initial_text="", is_active=True):
         row_widget = QWidget()
@@ -244,8 +254,9 @@ class IgnoreRulesWidget(QWidget):
         
         chk_active = QCheckBox("Ativo")
         chk_active.setChecked(is_active)
-        chk_active.stateChanged.connect(lambda: self._update_proxy_filters())
+        chk_active.stateChanged.connect(lambda: self._on_rule_changed())
         txt_field.textChanged.connect(lambda: self._update_proxy_filters())
+        txt_field.editingFinished.connect(lambda: self._on_rule_changed())
         
         btn_remove = QPushButton("Excluir")
         btn_remove.setFixedWidth(100)
@@ -261,12 +272,19 @@ class IgnoreRulesWidget(QWidget):
         self.ignore_rows.append((row_widget, txt_field, chk_active))
         self._update_proxy_filters()
 
+    def _on_rule_changed(self):
+        if getattr(self, "_loading", False):
+            return
+        self._update_proxy_filters()
+        self._persist_rules(emit_signal=True)
+
     def remove_exception_row(self, row_widget):
         for i, (rw, txt, chk) in enumerate(self.ignore_rows):
             if rw == row_widget:
                 self.ignore_rows.pop(i)
                 rw.deleteLater()
                 self._update_proxy_filters()
+                self._persist_rules(emit_signal=True)
                 break
 
     def _update_proxy_filters(self):
@@ -284,6 +302,9 @@ class IgnoreRulesWidget(QWidget):
             if t:
                 patterns.append(t)
         return patterns
+
+    def get_disabled_default_patterns(self):
+        return get_disabled_default_patterns(self._collect_rules())
 
 
 
