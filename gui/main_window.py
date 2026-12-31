@@ -15,6 +15,7 @@ from core.compressor import Compressor
 from core.services import ExportProjectService
 from gui.workers import ScanWorker, ProcessWorker
 from gui.ignore_rules_widget import IgnoreRulesWidget
+from gui.mcp_config_widget import McpConfigWidget
 from version import __version__, __app_name__
 from config.settings import is_test_file
 from config.profiles import PROFILES, ProfileName
@@ -78,6 +79,11 @@ class MainWindow(QMainWindow):
         self._setup_tab_config()
         self.tabs.addTab(self.tab_config, "Regras de Exceção")
 
+        # Tab 3: Integração IA (MCP)
+        self.tab_mcp = QWidget()
+        self._setup_tab_mcp()
+        self.tabs.addTab(self.tab_mcp, "Integração IA (MCP)")
+
     def _setup_tab_packer(self):
         layout = QVBoxLayout(self.tab_packer)
 
@@ -138,6 +144,11 @@ class MainWindow(QMainWindow):
         self.ignore_rules_widget = IgnoreRulesWidget(preferences_path=self.preferences_path)
         self.ignore_rules_widget.rules_saved.connect(self._on_rules_saved)
         layout.addWidget(self.ignore_rules_widget)
+
+    def _setup_tab_mcp(self):
+        layout = QVBoxLayout(self.tab_mcp)
+        self.mcp_config_widget = McpConfigWidget()
+        layout.addWidget(self.mcp_config_widget)
 
     def get_ignore_patterns(self):
         return self.ignore_rules_widget.get_ignore_patterns()

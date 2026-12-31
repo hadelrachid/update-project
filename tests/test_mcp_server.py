@@ -150,6 +150,18 @@ class TestContextBuilderAndMcpServer(unittest.TestCase):
         self.assertTrue(lines[1]["result"]["isError"])
         self.assertEqual(lines[2]["error"]["code"], -32700)
 
+    def test_mcp_config_json_generation_for_python_and_exe(self):
+        from gui.mcp_config_widget import build_mcp_config_json
+
+        py_cfg = json.loads(build_mcp_config_json(mode="python"))
+        self.assertEqual(py_cfg["mcpServers"]["update-project"]["command"], "python")
+        self.assertEqual(py_cfg["mcpServers"]["update-project"]["args"][-1], "--mcp")
+        self.assertTrue(py_cfg["mcpServers"]["update-project"]["args"][0].endswith("main.py"))
+
+        exe_cfg = json.loads(build_mcp_config_json(mode="exe"))
+        self.assertEqual(exe_cfg["mcpServers"]["update-project"]["args"], ["--mcp"])
+        self.assertIn("UpdateProject", exe_cfg["mcpServers"]["update-project"]["command"])
+
 
 if __name__ == "__main__":
     unittest.main()
