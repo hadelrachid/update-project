@@ -134,6 +134,14 @@ Zero external dependencies and no API key needed. Add this to your MCP configura
 
 ---
 
+## 🏗️ Architecture
+
+The codebase is organized into 4 decoupled layers (**Entry Points**, **Agent Integration**, **Context & Export**, and **Scanning & Policy**) with zero circular dependencies. Click the diagram below to explore the interactive blueprint:
+
+[![Architecture diagram of hadelrachid/update-project](https://gitdiagram.com/hadelrachid/update-project/diagram.png)](https://gitdiagram.com/hadelrachid/update-project?utm_source=readme&utm_medium=picture)
+
+---
+
 ## 🧪 Running Tests
 
 ```bash

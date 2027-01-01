@@ -134,6 +134,14 @@ Sem dependências externas e sem precisar de API Key. Cole no `mcp_config.json` 
 
 ---
 
+## 🏗️ Arquitetura
+
+O projeto é organizado em 4 camadas desacopladas (**Entry Points**, **Agent Integration**, **Context & Export** e **Scanning & Policy**), sem dependências circulares. Clique no diagrama abaixo para explorar o blueprint interativo:
+
+[![Architecture diagram of hadelrachid/update-project](https://gitdiagram.com/hadelrachid/update-project/diagram.png)](https://gitdiagram.com/hadelrachid/update-project?utm_source=readme&utm_medium=picture)
+
+---
+
 ## 🧪 Testes Automatizados
 
 ```bash
