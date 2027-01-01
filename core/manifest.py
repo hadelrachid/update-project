@@ -3,7 +3,11 @@ from typing import Any, Dict, List, Tuple
 from core.tokens import estimate_tokens_from_bytes, format_token_count
 
 # Motivos que indicam perda real de escopo (tornam o contexto PARCIAL)
-_PARTIAL_REASONS = {"não selecionado", "fora do escopo", "limite", "filtrado"}
+_PARTIAL_REASONS = {"não selecionado", "fora do escopo", "limite", "filtrado", "erro de permissão"}
+
+
+def _is_partial_reason(reason: str) -> bool:
+    return reason in _PARTIAL_REASONS or reason.startswith("paginado")
 
 
 def build_integrity_summary(
@@ -16,10 +20,10 @@ def build_integrity_summary(
 ) -> Dict[str, Any]:
     """
     Constrói um resumo estruturado de integridade e completude do contexto exportado.
-    Diferencia exclusões intencionais por regra de omissões reais (limite, seleção ou erro).
+    Diferencia exclusões intencionais por regra de omissões reais (limite, seleção, paginação ou erro).
     """
-    partial_omissions = [(p, r) for p, r in omitted_items if r in _PARTIAL_REASONS]
-    rule_exclusions = [(p, r) for p, r in omitted_items if r not in _PARTIAL_REASONS]
+    partial_omissions = [(p, r) for p, r in omitted_items if _is_partial_reason(r)]
+    rule_exclusions = [(p, r) for p, r in omitted_items if not _is_partial_reason(r)]
 
     if partial_omissions or read_errors:
         completeness = "PARCIAL"

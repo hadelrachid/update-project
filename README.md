@@ -8,7 +8,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.4.2-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.2)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.5.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -42,7 +42,9 @@ Em revisões de código assistidas por IA, a maioria das alucinações não vem 
 
 ---
 
-## ✨ Principais Recursos (v1.4.2)
+## ✨ Principais Recursos (v1.5.0)
+
+- **Esteira de Verificação (*FilterPipeline*)**: filtragem organizada em estações ordenadas e independentes (`ToolOutput` → `DefaultRules` → `ProfilePolicy` → `Gitignore` com `/raiz` e `!negação` → `CustomRules` → `ReportContent`), onde cada rejeição carrega o motivo exato para o manifesto.
 
 - **Manifesto de Integridade e Completude (GUI, CLI e MCP)**: diferencia `COMPLETO`, `COMPLETO (com exclusões de regra)` e `PARCIAL` (quando há limite, erro ou arquivos não selecionados), listando motivos de exclusão, linhas mascaradas e fallbacks de codificação (`cp1252`/`latin-1`).
 - **Detecção universal de código por conteúdo**: inclui `Dockerfile`, `Makefile`, `.go`, `.java`, `.toml`, `.scss`, `.MD` e qualquer arquivo textual automaticamente — sem lista fixa de extensões.
@@ -61,7 +63,7 @@ Em revisões de código assistidas por IA, a maioria das alucinações não vem 
 - **Preferências salvas por projeto**: lembra o último diretório aberto, suas regras de exceção globais e quais pastas você desmarcou em cada projeto.
 - **Escrita atômica resiliente no Windows**: grava em `.tmp` e substitui com retentativas progressivas contra bloqueios momentâneos de antivírus/indexador (`WinError 32`).
 - **Aba "Integração IA (MCP)" pronta na interface**: gera o JSON com o caminho exato do seu PC e copia com 1 clique.
-- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **49 testes automatizados**.
+- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **56 testes automatizados**.
 
 ---
 

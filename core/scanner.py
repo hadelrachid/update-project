@@ -51,6 +51,9 @@ class Scanner:
         try:
             items = sorted(os.listdir(node.path))
         except PermissionError:
+            rel_dir = os.path.relpath(node.path, self.root_path).replace("\\", "/")
+            label = f"{rel_dir}/" if rel_dir != "." else "./"
+            self.ignored_items.append((label, "erro de permissão"))
             return
 
         for item in items:

@@ -260,6 +260,11 @@ class ContextBuilder:
             else:
                 _add_omitted(rel, reason or "filtrado")
 
+        if (start_line is not None or end_line is not None) and len(files_to_read) > 1:
+            raise ValueError(
+                "A paginação por linhas (start_line/end_line) exige exatamente 1 arquivo em 'subpaths'."
+            )
+
         project_name = os.path.basename(os.path.normpath(real_root))
         profile_name = getattr(file_filter, "profile", "audit").upper()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -275,16 +280,11 @@ class ContextBuilder:
                 f"{tree_str}\n\n"
             )
 
-        base_overhead = 700 + len(tree_section)
-        current_len = base_overhead
-        included_files: List[str] = []
-        omitted_by_limit: List[str] = []
         read_errors: List[Tuple[str, str]] = []
         encoding_warnings: List[Tuple[str, str]] = []
         redacted_files: Dict[str, List[int]] = {}
         redacted_secrets = 0
-        truncated = False
-        file_blocks: List[str] = []
+        candidate_blocks: List[Tuple[str, str]] = []
 
         for f_path in files_to_read:
             rel_path = os.path.relpath(f_path, real_root).replace("\\", "/")
@@ -299,10 +299,14 @@ class ContextBuilder:
                         redacted_files[rel_path] = lines
                 if start_line is not None or end_line is not None:
                     all_lines = content.splitlines(keepends=True)
+                    total_lines = len(all_lines)
                     s_idx = max(1, int(start_line or 1)) - 1
-                    e_idx = int(end_line) if end_line is not None else len(all_lines)
-                    content = "".join(all_lines[s_idx:e_idx])
-                    rel_display = f"{rel_path} (linhas {s_idx + 1}-{min(e_idx, len(all_lines))} de {len(all_lines)})"
+                    e_idx = int(end_line) if end_line is not None else total_lines
+                    clamped_end = min(e_idx, total_lines)
+                    content = "".join(all_lines[s_idx:clamped_end])
+                    rel_display = f"{rel_path} (linhas {s_idx + 1}-{clamped_end} de {total_lines})"
+                    if s_idx > 0 or clamped_end < total_lines:
+                        _add_omitted(rel_path, f"paginado (linhas {s_idx + 1}-{clamped_end} de {total_lines})")
                 else:
                     rel_display = rel_path
             except Exception as exc:
@@ -316,60 +320,71 @@ class ContextBuilder:
                 "/* " + "-" * 76 + " */\n\n"
                 f"{content}\n\n"
             )
+            candidate_blocks.append((rel_path, block))
 
-            if max_chars and max_chars > 0 and (current_len + len(block) > max_chars):
-                truncated = True
-                omitted_by_limit.append(rel_path)
-                omitted_items.append((rel_path, "limite"))
-                continue
+        # Montagem com controle real de max_chars sobre o contexto final renderizado
+        included_pairs: List[Tuple[str, str]] = list(candidate_blocks)
+        omitted_by_limit: List[str] = []
 
-            file_blocks.append(block)
-            current_len += len(block)
-            included_files.append(rel_path)
-
-        body_text = "".join(file_blocks)
-        est_full_bytes = len((tree_section + body_text).encode("utf-8")) + 1200
-        integrity_summary = build_integrity_summary(
-            included_count=len(included_files),
-            omitted_items=omitted_items,
-            redacted_files=redacted_files,
-            encoding_warnings=encoding_warnings,
-            read_errors=read_errors,
-            content_bytes=est_full_bytes,
-        )
-        integrity_block = format_integrity_manifest(integrity_summary)
-
-        parts: List[str] = [
-            "/* " + "=" * 76 + " */\n"
-            f"/* PROJETO: {project_name}\n"
-            f"/* DATA DE GERAÇÃO: {now_str}\n"
-            f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
-            f"/* ESCOPO: {', '.join(subpaths) if subpaths else 'PROJETO COMPLETO'}\n"
-            f"/* TOTAL DE ARQUIVOS INCLUÍDOS: {len(included_files)}\n"
-            f"/* FERRAMENTA: {__app_name__} v{__version__} (In-Memory Context)\n"
-            "/* " + "=" * 76 + " */\n\n",
-            integrity_block + "\n",
-            tree_section,
-            body_text,
-        ]
-
-        if truncated:
-            omitted_preview = "\n".join(f"  - {p}" for p in omitted_by_limit)
-            parts.append(
-                "\n/* " + "!" * 76 + " */\n"
-                f"/* LIMITE DE CARACTERES ATINGIDO ({max_chars} chars).\n"
-                f"/* Incluídos: {len(included_files)} | Omitidos por limite: {len(omitted_by_limit)}\n"
-                "/* Para ler os arquivos omitidos, chame get_module_context especificando subpaths:\n"
-                f"{omitted_preview}\n"
-                "/* " + "!" * 76 + " */\n"
+        def _assemble(pairs: List[Tuple[str, str]], lim_omitted: List[str]):
+            cur_omitted = list(omitted_items) + [(p, "limite") for p in lim_omitted]
+            inc_names = [p for p, _ in pairs]
+            body = "".join(b for _, b in pairs)
+            trunc_footer = ""
+            if lim_omitted:
+                preview = "\n".join(f"  - {p}" for p in lim_omitted[:25])
+                if len(lim_omitted) > 25:
+                    preview += f"\n  - ... (+{len(lim_omitted) - 25} arquivo(s))"
+                trunc_footer = (
+                    "\n/* " + "!" * 76 + " */\n"
+                    f"/* LIMITE DE CARACTERES ATINGIDO ({max_chars} chars).\n"
+                    f"/* Incluídos: {len(inc_names)} | Omitidos por limite: {len(lim_omitted)}\n"
+                    "/* Para ler os arquivos omitidos, chame get_module_context especificando subpaths:\n"
+                    f"{preview}\n"
+                    "/* " + "!" * 76 + " */\n"
+                )
+            header = (
+                "/* " + "=" * 76 + " */\n"
+                f"/* PROJETO: {project_name}\n"
+                f"/* DATA DE GERAÇÃO: {now_str}\n"
+                f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
+                f"/* ESCOPO: {', '.join(subpaths) if subpaths else 'PROJETO COMPLETO'}\n"
+                f"/* TOTAL DE ARQUIVOS INCLUÍDOS: {len(inc_names)}\n"
+                f"/* FERRAMENTA: {__app_name__} v{__version__} (In-Memory Context)\n"
+                "/* " + "=" * 76 + " */\n\n"
             )
+            est_bytes = len((header + tree_section + body + trunc_footer).encode("utf-8")) + 400
+            summary = build_integrity_summary(
+                included_count=len(inc_names),
+                omitted_items=cur_omitted,
+                redacted_files=redacted_files,
+                encoding_warnings=encoding_warnings,
+                read_errors=read_errors,
+                content_bytes=est_bytes,
+            )
+            manifest = format_integrity_manifest(summary) + "\n"
+            full_text = header + manifest + tree_section + body + trunc_footer
+            return full_text, summary, cur_omitted, inc_names
+
+        final_context, integrity_summary, final_omitted, included_files = _assemble(
+            included_pairs, omitted_by_limit
+        )
+        if max_chars and max_chars > 0:
+            while len(final_context) > max_chars and included_pairs:
+                dropped_rel, _ = included_pairs.pop()
+                omitted_by_limit.insert(0, dropped_rel)
+                final_context, integrity_summary, final_omitted, included_files = _assemble(
+                    included_pairs, omitted_by_limit
+                )
+
+        truncated = len(omitted_by_limit) > 0
 
         return {
             "project": project_name,
             "profile": profile_name,
             "included_count": len(included_files),
-            "omitted_count": len(omitted_items),
-            "omitted_files": [p for p, _ in omitted_items],
+            "omitted_count": len(final_omitted),
+            "omitted_files": [p for p, _ in final_omitted],
             "omitted_by_limit": omitted_by_limit,
             "truncated": truncated,
             "read_errors": read_errors,
@@ -377,5 +392,5 @@ class ContextBuilder:
             "redacted_secrets": redacted_secrets,
             "redacted_files": redacted_files,
             "integrity": integrity_summary,
-            "context": "".join(parts),
+            "context": final_context,
         }

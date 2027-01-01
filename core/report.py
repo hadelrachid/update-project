@@ -1,5 +1,5 @@
-import glob
 import os
+import re
 import time
 from datetime import datetime
 from typing import Callable, Dict, List, Optional, Set, Tuple
@@ -197,6 +197,15 @@ class ReportGenerator:
             safe_remove(temp_output)
             raise
 
+        # Remove apenas partes numeradas antigas (_part1.txt, _part2.txt...) sem tocar em arquivos do usuário
+        out_dir = os.path.dirname(os.path.abspath(output_file))
+        base_name, ext = os.path.splitext(os.path.basename(output_file))
+        part_pattern = re.compile(rf"^{re.escape(base_name)}_part\d+{re.escape(ext)}$", re.IGNORECASE)
+        if os.path.isdir(out_dir):
+            for fname in os.listdir(out_dir):
+                if part_pattern.match(fname):
+                    safe_remove(os.path.join(out_dir, fname))
+
         chunk_files: List[str] = []
         if max_kb and max_kb > 0 and rendered_blocks:
             max_bytes = max(512, max_kb * 1024)
@@ -224,9 +233,6 @@ class ReportGenerator:
 
             total_parts = len(grouped_parts)
             base_no_ext, ext = os.path.splitext(output_file)
-            # Remove partes antigas residuais (_part1.txt, _part2.txt...) para evitar mistura de versões
-            for stale_part in glob.glob(f"{base_no_ext}_part*{ext}"):
-                safe_remove(stale_part)
             for idx, chunks in enumerate(grouped_parts, 1):
                 chunk_path = f"{base_no_ext}_part{idx}{ext}"
                 chunk_tmp = chunk_path + ".tmp"

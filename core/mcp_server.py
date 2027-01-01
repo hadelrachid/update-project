@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from typing import Any, Dict, IO, List, Optional
 
@@ -6,7 +7,8 @@ from core.context_builder import ContextBuilder
 from core.filters import create_file_filter
 from version import __app_name__, __version__
 
-SUPPORTED_PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26")
+DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
 
 class McpServer:
@@ -16,8 +18,33 @@ class McpServer:
     inspecione a árvore, estatísticas e contexto consolidado em memória sem gerar arquivos .txt.
     """
 
-    def __init__(self, context_builder: Optional[ContextBuilder] = None):
+    def __init__(
+        self,
+        context_builder: Optional[ContextBuilder] = None,
+        allowed_roots: Optional[List[str]] = None,
+    ):
         self.context_builder = context_builder or ContextBuilder()
+        if allowed_roots is not None:
+            self.allowed_roots = [os.path.realpath(os.path.abspath(r)) for r in allowed_roots if r]
+        else:
+            env_roots = os.environ.get("UPDATE_PROJECT_ALLOWED_ROOTS", "").strip()
+            self.allowed_roots = (
+                [os.path.realpath(os.path.abspath(r.strip())) for r in env_roots.split(os.pathsep) if r.strip()]
+                if env_roots
+                else []
+            )
+
+    def _enforce_allowed_root(self, path: str) -> None:
+        if not self.allowed_roots:
+            return
+        real_target = os.path.realpath(os.path.abspath(path))
+        for root in self.allowed_roots:
+            prefix = root if root.endswith(os.sep) else root + os.sep
+            if real_target == root or real_target.startswith(prefix):
+                return
+        raise PermissionError(
+            f"Acesso negado: '{path}' está fora dos diretórios autorizados em UPDATE_PROJECT_ALLOWED_ROOTS."
+        )
 
     def get_tool_definitions(self) -> List[Dict[str, Any]]:
         common_props = {
@@ -144,6 +171,7 @@ class McpServer:
     def _call_tool(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         args = arguments or {}
         path = args.get("path", "")
+        self._enforce_allowed_root(path)
         profile = args.get("profile", "audit")
         custom_ignore = args.get("custom_ignore_patterns") or []
         subpaths = args.get("subpaths")
@@ -228,9 +256,14 @@ class McpServer:
 
         try:
             if method == "initialize":
-                client_version = params.get("protocolVersion") or SUPPORTED_PROTOCOL_VERSION
+                requested_version = params.get("protocolVersion")
+                negotiated_version = (
+                    requested_version
+                    if requested_version in SUPPORTED_PROTOCOL_VERSIONS
+                    else DEFAULT_PROTOCOL_VERSION
+                )
                 result = {
-                    "protocolVersion": client_version,
+                    "protocolVersion": negotiated_version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {
                         "name": __app_name__.lower(),
