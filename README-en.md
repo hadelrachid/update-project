@@ -32,6 +32,16 @@ When auditing a real-world codebase across multiple AI models (ChatGPT, Claude, 
 
 ---
 
+## 🧠 Why This Reduces AI Hallucinations (*Context Engineering*)
+
+In AI-assisted code reviews, most hallucinations aren't caused by model capability — they come from **noisy or silently incomplete context**. **Update-Project** directly targets the 3 main failure modes in codebase audits:
+
+1. **Higher signal-to-noise ratio (less *lost in the middle*)**: when an agent explores a large repo via scattered shell commands, its context window fills up with noisy directory dumps, caches, and irrelevant files — degrading attention. Delivering a clean tree and scoped module context in 1–2 calls keeps nearly 100% high-signal code.
+2. **Eliminates the "illusion of completeness"**: models guess or hallucinate when they assume they saw the whole codebase while missing an interface or migration. The **Integrity Manifesto** explicitly reports `COMPLETO`, `COMPLETO (com exclusões de regra)`, or `PARCIAL`, listing every omitted file with its reason and every redacted line.
+3. **Fast architectural bottleneck discovery**: with `get_project_stats` and line-paginated `get_module_context` over MCP, agents spot oversized files (*God Classes*) and audit critical modules on demand without blowing the context budget.
+
+---
+
 ## ✨ Key Highlights (v1.4.2)
 
 - **Unified Integrity & Completeness Manifesto (GUI, CLI & MCP)**: distinguishes `COMPLETO`, `COMPLETO (com exclusões de regra)`, and `PARCIAL` (when truncated, unselected, or unreadable), reporting omitted items with reasons, exact redacted line numbers, and encoding fallbacks (`cp1252`/`latin-1`).

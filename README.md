@@ -32,6 +32,16 @@ O **Update-Project** resolve isso de forma simples:
 
 ---
 
+## 🧠 Por que isso reduz alucinações em IAs? (*Context Engineering*)
+
+Em revisões de código assistidas por IA, a maioria das alucinações não vem de "falta de inteligência" do modelo — vem de **contexto ruidoso ou incompleto**. O **Update-Project** ataca diretamente as 3 principais causas de erro em auditorias de código:
+
+1. **Maior relação sinal/ruído (menos *lost in the middle*)**: quando um agente explora um repositório grande rodando comandos soltos, a janela de contexto se enche de listagens longas, caches e arquivos irrelevantes — degradando a atenção do modelo. Entregar a árvore limpa e o módulo filtrado em 1–2 chamadas mantém quase 100% de sinal útil.
+2. **Fim da "ilusão de completude"**: modelos inventam ou fazem suposições erradas quando acreditam ter lido tudo, mas faltou uma interface ou migration. O **Manifesto de Integridade** declara explicitamente `COMPLETO`, `COMPLETO (com exclusões de regra)` ou `PARCIAL`, listando exatamente o que ficou de fora, o motivo e quais linhas foram mascaradas.
+3. **Descoberta rápida de gargalos arquiteturais**: com `get_project_stats` e `get_module_context` via MCP (com paginação por linhas), a IA identifica *God Classes* e audita módulos críticos sob demanda sem estourar o limite de contexto.
+
+---
+
 ## ✨ Principais Recursos (v1.4.2)
 
 - **Manifesto de Integridade e Completude (GUI, CLI e MCP)**: diferencia `COMPLETO`, `COMPLETO (com exclusões de regra)` e `PARCIAL` (quando há limite, erro ou arquivos não selecionados), listando motivos de exclusão, linhas mascaradas e fallbacks de codificação (`cp1252`/`latin-1`).
