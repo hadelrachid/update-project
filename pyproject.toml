@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "update-project"
-version = "1.5.1"
+version = "1.5.2"
 description = "Fast codebase context packer, clean archiver, and zero-dependency MCP server for AI code audits."
 readme = "README-en.md"
 license = { file = "LICENSE" }

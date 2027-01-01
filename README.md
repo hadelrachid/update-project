@@ -8,7 +8,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.5.0)
+[![Version](https://img.shields.io/badge/version-1.5.2-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.5.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -42,7 +42,7 @@ Em revisões de código assistidas por IA, a maioria das alucinações não vem 
 
 ---
 
-## ✨ Principais Recursos (v1.5.0)
+## ✨ Principais Recursos (v1.5.2)
 
 - **Esteira de Verificação (*FilterPipeline*)**: filtragem organizada em estações ordenadas e independentes (`ToolOutput` → `DefaultRules` → `ProfilePolicy` → `Gitignore` com `/raiz` e `!negação` → `CustomRules` → `ReportContent`), onde cada rejeição carrega o motivo exato para o manifesto.
 
@@ -63,7 +63,7 @@ Em revisões de código assistidas por IA, a maioria das alucinações não vem 
 - **Preferências salvas por projeto**: lembra o último diretório aberto, suas regras de exceção globais e quais pastas você desmarcou em cada projeto.
 - **Escrita atômica resiliente no Windows**: grava em `.tmp` e substitui com retentativas progressivas contra bloqueios momentâneos de antivírus/indexador (`WinError 32`).
 - **Aba "Integração IA (MCP)" pronta na interface**: gera o JSON com o caminho exato do seu PC e copia com 1 clique.
-- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **56 testes automatizados**.
+- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **63 testes automatizados**.
 
 ---
 
@@ -133,6 +133,10 @@ Sem dependências externas e sem precisar de API Key. Cole no `mcp_config.json` 
 - `get_project_stats` — contagem por extensão, tamanho total e maiores arquivos do projeto.
 - `list_project_files` — lista limpa de caminhos relativos.
 - `get_module_context` — contexto consolidado em memória por módulo (`subpaths`) com limite configurável de caracteres e listagem explícita de arquivos omitidos.
+
+**Segurança de escopo (`UPDATE_PROJECT_ALLOWED_ROOTS`):**
+- Por padrão (uso local), o servidor MCP aceita qualquer pasta acessível ao processo, bloqueando symlinks que apontem para fora do projeto.
+- Para restringir o servidor apenas a diretórios específicos, defina a variável de ambiente `UPDATE_PROJECT_ALLOWED_ROOTS` (separada por `;` no Windows ou `:` no Linux/macOS).
 
 ---
 

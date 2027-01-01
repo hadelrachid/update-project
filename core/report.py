@@ -15,6 +15,26 @@ from core.tree_formatter import TreeFormatter
 from version import __app_name__, __version__
 
 
+def _split_giant_line(line: str, max_bytes: int) -> List[str]:
+    """Divide uma única linha maior que max_bytes respeitando fronteiras de caracteres UTF-8."""
+    if len(line.encode("utf-8")) <= max_bytes:
+        return [line]
+    parts: List[str] = []
+    buf: List[str] = []
+    buf_bytes = 0
+    for ch in line:
+        ch_bytes = len(ch.encode("utf-8"))
+        if buf and buf_bytes + ch_bytes > max_bytes:
+            parts.append("".join(buf))
+            buf = []
+            buf_bytes = 0
+        buf.append(ch)
+        buf_bytes += ch_bytes
+    if buf:
+        parts.append("".join(buf))
+    return parts
+
+
 def _split_oversized_block(
     block: str, max_payload_bytes: int, file_label: Optional[str] = None
 ) -> List[str]:
@@ -24,20 +44,21 @@ def _split_oversized_block(
 
     cont_header = f"// Arquivo: {file_label} (continuação)\n" if file_label else ""
     cont_header_bytes = len(cont_header.encode("utf-8"))
-    effective_budget = max(128, max_payload_bytes - cont_header_bytes)
+    effective_budget = max(64, max_payload_bytes - cont_header_bytes)
 
     slices: List[str] = []
     current_lines: List[str] = []
     current_size = 0
-    for line in block.splitlines(keepends=True):
-        line_bytes = len(line.encode("utf-8"))
-        if current_lines and (current_size + line_bytes > effective_budget):
-            prefix = cont_header if slices else ""
-            slices.append(prefix + "".join(current_lines))
-            current_lines = []
-            current_size = 0
-        current_lines.append(line)
-        current_size += line_bytes
+    for raw_line in block.splitlines(keepends=True):
+        for line in _split_giant_line(raw_line, effective_budget):
+            line_bytes = len(line.encode("utf-8"))
+            if current_lines and (current_size + line_bytes > effective_budget):
+                prefix = cont_header if slices else ""
+                slices.append(prefix + "".join(current_lines))
+                current_lines = []
+                current_size = 0
+            current_lines.append(line)
+            current_size += line_bytes
     if current_lines:
         prefix = cont_header if slices else ""
         slices.append(prefix + "".join(current_lines))
@@ -209,8 +230,15 @@ class ReportGenerator:
         chunk_files: List[str] = []
         if max_kb and max_kb > 0 and rendered_blocks:
             max_bytes = max(512, max_kb * 1024)
-            header_reserve = 320  # margem segura para cabeçalho de continuidade da parte
-            payload_budget = max(256, max_bytes - header_reserve)
+            # Calcula o tamanho exato em UTF-8 do maior cabeçalho de parte possível
+            worst_case_header = (
+                f"/* PROJETO: {project_name} | EXPORT_ID: {export_id} | PERFIL: {profile_name} */\n"
+                f"/* PARTE: 9999/9999 | ANTERIOR: 9998 | PRÓXIMA: 9999 */\n"
+                f"/* COMPLETUDE_GLOBAL: {integrity_summary['completeness']} | "
+                f"ARQUIVOS_TOTAIS: {total_files} */\n\n"
+            )
+            header_reserve = len(worst_case_header.encode("utf-8"))
+            payload_budget = max(128, max_bytes - header_reserve)
 
             # Quebra blocos individuais maiores que o orçamento mantendo cabeçalho // Arquivo: (continuação)
             sized_slices: List[str] = []

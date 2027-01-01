@@ -26,12 +26,24 @@ class Compressor:
         Cria o arquivo ZIP de forma atômica e resiliente.
         Retorna True se o arquivo foi criado com sucesso, ou False se nenhum arquivo foi compactado.
         """
+        real_root = os.path.realpath(root_path)
+
+        def _is_within_root(candidate_path: str) -> bool:
+            try:
+                real_target = os.path.realpath(candidate_path)
+                return os.path.commonpath([real_root, real_target]) == real_root
+            except (ValueError, OSError):
+                return False
+
         files_to_zip = []
         prep_count = 0
         for root, dirs, files in os.walk(root_path):
             rel_root_dir = os.path.relpath(root, root_path).replace("\\", "/")
             kept_dirs = []
             for d in dirs:
+                d_full = os.path.join(root, d)
+                if os.path.islink(d_full) and not _is_within_root(d_full):
+                    continue
                 d_rel = d if rel_root_dir == "." else f"{rel_root_dir}/{d}"
                 try:
                     ignored_d = file_filter.should_ignore_dir(d, rel_path=d_rel)
@@ -43,6 +55,8 @@ class Compressor:
 
             for file in files:
                 file_path = os.path.join(root, file)
+                if os.path.islink(file_path) and not _is_within_root(file_path):
+                    continue
                 f_rel = file if rel_root_dir == "." else f"{rel_root_dir}/{file}"
                 prep_count += 1
                 

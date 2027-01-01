@@ -9,12 +9,14 @@ from core.models import FileNode, Phase, ScanProgressEvent
 class Scanner:
     def __init__(self, root_path: str, file_filter: FilePolicy, is_test_file_fn: Optional[Callable[[str], bool]] = None):
         self.root_path = root_path
+        self._real_root = os.path.realpath(root_path)
         self.total_dirs = 0
         self.total_files = 0
         self.ignored_items: List[Tuple[str, str]] = []
         self.file_filter = file_filter
         self.is_test_file_fn = is_test_file_fn
         self._last_emit_time = 0.0
+        self._visited_real_dirs: set = set()
 
     def _notify_progress(self, progress_callback, current_item: str, phase: Phase = Phase.SCANNING, force: bool = False):
         if not progress_callback:
@@ -31,7 +33,16 @@ class Scanner:
         )
         progress_callback(event)
 
+    def _is_within_root(self, candidate_path: str) -> bool:
+        try:
+            real_target = os.path.realpath(candidate_path)
+            return os.path.commonpath([self._real_root, real_target]) == self._real_root
+        except (ValueError, OSError):
+            return False
+
     def scan(self, progress_callback: Optional[Callable[[ScanProgressEvent], None]] = None, item_callback=None) -> FileNode:
+        self._real_root = os.path.realpath(self.root_path)
+        self._visited_real_dirs = {self._real_root}
         self.total_dirs = 0
         self.total_files = 0
         self.ignored_items = []
@@ -59,7 +70,20 @@ class Scanner:
         for item in items:
             full_path = os.path.join(node.path, item)
             rel_path = os.path.relpath(full_path, self.root_path).replace("\\", "/")
+            is_link = os.path.islink(full_path)
             is_dir = os.path.isdir(full_path)
+
+            if is_link:
+                if not self._is_within_root(full_path):
+                    label = f"{rel_path}/" if is_dir else rel_path
+                    self.ignored_items.append((label, "symlink fora do projeto"))
+                    continue
+                if is_dir:
+                    real_dir = os.path.realpath(full_path)
+                    if real_dir in self._visited_real_dirs:
+                        self.ignored_items.append((f"{rel_path}/", "symlink cíclico"))
+                        continue
+                    self._visited_real_dirs.add(real_dir)
 
             if is_dir:
                 reason = None

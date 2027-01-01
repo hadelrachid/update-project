@@ -8,7 +8,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.5.0)
+[![Version](https://img.shields.io/badge/version-1.5.2-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.5.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -42,7 +42,7 @@ In AI-assisted code reviews, most hallucinations aren't caused by model capabili
 
 ---
 
-## ✨ Key Highlights (v1.5.0)
+## ✨ Key Highlights (v1.5.2)
 
 - **Ordered Verification Pipeline (`FilterPipeline`)**: modular assembly-line filtering (`ToolOutput` → `DefaultRules` → `ProfilePolicy` → `Gitignore` with `/root` anchoring & `!negation` → `CustomRules` → `ReportContent`), tagging every exclusion with its exact reason.
 
@@ -63,7 +63,7 @@ In AI-assisted code reviews, most hallucinations aren't caused by model capabili
 - **Per-Project Preferences**: Remembers your last opened directory, global exception rules, and unchecked folders per project.
 - **Resilient Atomic Writes on Windows**: Writes to `.tmp` first and atomically replaces targets with progressive retries against transient antivirus/indexer locks (`WinError 32`).
 - **Built-in "AI Integration (MCP)" Tab**: Auto-detects your local path and lets you copy the ready-to-use MCP JSON config in one click.
-- **Clean, Tested Architecture**: Layered SOLID core with formal `typing.Protocol` contracts, immutable progress events, and **56 automated unit tests**.
+- **Clean, Tested Architecture**: Layered SOLID core with formal `typing.Protocol` contracts, immutable progress events, and **63 automated unit tests**.
 
 ---
 
@@ -133,6 +133,10 @@ Zero external dependencies and no API key needed. Add this to your MCP configura
 - `get_project_stats` — file counts by extension, total size, and largest files.
 - `list_project_files` — clean list of relative file paths.
 - `get_module_context` — consolidated in-memory source context scoped to specific `subpaths`, with configurable character limits and explicit reporting of omitted files.
+
+**Scope Security (`UPDATE_PROJECT_ALLOWED_ROOTS`):**
+- By default (for local convenience), the MCP server can inspect any local directory readable by the process while always blocking symlinks that escape the project root.
+- To lock the MCP server down to specific workspaces, set the `UPDATE_PROJECT_ALLOWED_ROOTS` environment variable (`;` separated on Windows, `:` on Linux/macOS).
 
 ---
 

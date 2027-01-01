@@ -72,12 +72,14 @@ def format_integrity_manifest(summary: Dict[str, Any], max_omitted_preview: int 
     ]
 
     omitted = summary["omitted_items"]
-    if omitted:
+    if omitted and max_omitted_preview > 0:
         shown = omitted[:max_omitted_preview]
         formatted_omitted = ", ".join(f"{item['path']} ({item['reason']})" for item in shown)
         if len(omitted) > max_omitted_preview:
             formatted_omitted += f", ... (+{len(omitted) - max_omitted_preview} arquivo(s))"
         lines.append(f"/* Fora: {formatted_omitted}")
+    elif omitted:
+        lines.append(f"/* Fora: {len(omitted)} item(ns) (lista omitida para respeitar max_chars)")
 
     redacted = summary["redacted_files"]
     if redacted:

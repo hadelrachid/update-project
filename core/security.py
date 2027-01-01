@@ -2,10 +2,36 @@ import re
 from typing import Callable, List, Tuple, Union
 
 
+_PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+_PEM_END_RE = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY-----")
+_QUOTED_SEGMENT_RE = re.compile(r"""(["'])([^"']*?)(\\n|\\r\\n)?(\1)""")
+
+
 def _redact_pem_preserving_lines(match: re.Match) -> str:
-    """Mascara chave privada PEM preservando a quantidade exata de quebras de linha."""
-    newlines = match.group(0).count("\n")
-    return "[REDACTED_PRIVATE_KEY]" + ("\n" * newlines)
+    """
+    Mascara chave privada PEM preservando a contagem exata de linhas e a sintaxe
+    de strings literais (aspas, \\n, concatenações) quando embutida em código-fonte.
+    """
+    block = match.group(0)
+    lines = block.split("\n")
+    if len(lines) == 1:
+        return "[REDACTED_PRIVATE_KEY]"
+
+    out: List[str] = []
+    last_idx = len(lines) - 1
+    for idx, line in enumerate(lines):
+        if idx == 0:
+            out.append(_PEM_BEGIN_RE.sub("[REDACTED_PRIVATE_KEY]", line))
+        elif idx == last_idx:
+            out.append(_PEM_END_RE.sub("[END_REDACTED_PRIVATE_KEY]", line))
+        else:
+            if '"' in line or "'" in line:
+                redacted_line = _QUOTED_SEGMENT_RE.sub(r"\1[REDACTED_KEY_LINE]\3\4", line)
+                out.append(redacted_line)
+            else:
+                stripped = line.strip()
+                out.append("[REDACTED_KEY_LINE]" if stripped else line)
+    return "\n".join(out)
 
 
 class SecretScrubber:

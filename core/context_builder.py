@@ -260,10 +260,17 @@ class ContextBuilder:
             else:
                 _add_omitted(rel, reason or "filtrado")
 
-        if (start_line is not None or end_line is not None) and len(files_to_read) > 1:
-            raise ValueError(
-                "A paginação por linhas (start_line/end_line) exige exatamente 1 arquivo em 'subpaths'."
-            )
+        if start_line is not None or end_line is not None:
+            if start_line is not None and int(start_line) < 1:
+                raise ValueError("start_line deve ser maior ou igual a 1.")
+            if end_line is not None and int(end_line) < 1:
+                raise ValueError("end_line deve ser maior ou igual a 1.")
+            if start_line is not None and end_line is not None and int(end_line) < int(start_line):
+                raise ValueError("end_line deve ser maior ou igual a start_line.")
+            if len(files_to_read) != 1:
+                raise ValueError(
+                    "A paginação por linhas (start_line/end_line) exige exatamente 1 arquivo elegível em 'subpaths'."
+                )
 
         project_name = os.path.basename(os.path.normpath(real_root))
         profile_name = getattr(file_filter, "profile", "audit").upper()
@@ -300,13 +307,19 @@ class ContextBuilder:
                 if start_line is not None or end_line is not None:
                     all_lines = content.splitlines(keepends=True)
                     total_lines = len(all_lines)
-                    s_idx = max(1, int(start_line or 1)) - 1
-                    e_idx = int(end_line) if end_line is not None else total_lines
-                    clamped_end = min(e_idx, total_lines)
-                    content = "".join(all_lines[s_idx:clamped_end])
-                    rel_display = f"{rel_path} (linhas {s_idx + 1}-{clamped_end} de {total_lines})"
-                    if s_idx > 0 or clamped_end < total_lines:
-                        _add_omitted(rel_path, f"paginado (linhas {s_idx + 1}-{clamped_end} de {total_lines})")
+                    s_line = max(1, int(start_line or 1))
+                    e_line = int(end_line) if end_line is not None else total_lines
+                    clamped_end = min(e_line, total_lines)
+                    if s_line > total_lines:
+                        content = ""
+                        rel_display = f"{rel_path} (linhas {s_line}-{e_line} fora do intervalo; arquivo possui {total_lines} linhas)"
+                        _add_omitted(rel_path, f"paginado (fora do intervalo; total {total_lines} linhas)")
+                    else:
+                        s_idx = s_line - 1
+                        content = "".join(all_lines[s_idx:clamped_end])
+                        rel_display = f"{rel_path} (linhas {s_line}-{clamped_end} de {total_lines})"
+                        if s_idx > 0 or clamped_end < total_lines:
+                            _add_omitted(rel_path, f"paginado (linhas {s_line}-{clamped_end} de {total_lines})")
                 else:
                     rel_display = rel_path
             except Exception as exc:
@@ -322,11 +335,13 @@ class ContextBuilder:
             )
             candidate_blocks.append((rel_path, block))
 
-        # Montagem com controle real de max_chars sobre o contexto final renderizado
-        included_pairs: List[Tuple[str, str]] = list(candidate_blocks)
-        omitted_by_limit: List[str] = []
-
-        def _assemble(pairs: List[Tuple[str, str]], lim_omitted: List[str]):
+        # Montagem com controle real e garantido de max_chars sobre o contexto final renderizado
+        def _assemble(
+            pairs: List[Tuple[str, str]],
+            lim_omitted: List[str],
+            active_tree_section: str = tree_section,
+            max_manifest_omitted: int = 120,
+        ):
             cur_omitted = list(omitted_items) + [(p, "limite") for p in lim_omitted]
             inc_names = [p for p, _ in pairs]
             body = "".join(b for _, b in pairs)
@@ -353,7 +368,7 @@ class ContextBuilder:
                 f"/* FERRAMENTA: {__app_name__} v{__version__} (In-Memory Context)\n"
                 "/* " + "=" * 76 + " */\n\n"
             )
-            est_bytes = len((header + tree_section + body + trunc_footer).encode("utf-8")) + 400
+            est_bytes = len((header + active_tree_section + body + trunc_footer).encode("utf-8")) + 400
             summary = build_integrity_summary(
                 included_count=len(inc_names),
                 omitted_items=cur_omitted,
@@ -362,20 +377,73 @@ class ContextBuilder:
                 read_errors=read_errors,
                 content_bytes=est_bytes,
             )
-            manifest = format_integrity_manifest(summary) + "\n"
-            full_text = header + manifest + tree_section + body + trunc_footer
+            manifest = format_integrity_manifest(summary, max_omitted_preview=max_manifest_omitted) + "\n"
+            full_text = header + manifest + active_tree_section + body + trunc_footer
             return full_text, summary, cur_omitted, inc_names
 
-        final_context, integrity_summary, final_omitted, included_files = _assemble(
-            included_pairs, omitted_by_limit
-        )
         if max_chars and max_chars > 0:
+            # Seleção gulosa: pula arquivos grandes que não cabem e continua incluindo os menores
+            included_pairs: List[Tuple[str, str]] = []
+            omitted_by_limit: List[str] = []
+            base_text, _, _, _ = _assemble([], [p for p, _ in candidate_blocks])
+            running_overhead = len(base_text)
+            running_body = 0
+
+            for rel_path, block in candidate_blocks:
+                block_len = len(block)
+                if running_overhead + running_body + block_len <= max_chars:
+                    included_pairs.append((rel_path, block))
+                    running_body += block_len
+                else:
+                    omitted_by_limit.append(rel_path)
+
+            active_tree = tree_section
+            manifest_limit = 120
+            final_context, integrity_summary, final_omitted, included_files = _assemble(
+                included_pairs, omitted_by_limit, active_tree, manifest_limit
+            )
+
+            # Ajuste fino caso o manifesto/rodapé tenha crescido ligeiramente acima do limite
             while len(final_context) > max_chars and included_pairs:
                 dropped_rel, _ = included_pairs.pop()
-                omitted_by_limit.insert(0, dropped_rel)
+                omitted_by_limit.append(dropped_rel)
                 final_context, integrity_summary, final_omitted, included_files = _assemble(
-                    included_pairs, omitted_by_limit
+                    included_pairs, omitted_by_limit, active_tree, manifest_limit
                 )
+
+            # Degradação progressiva se árvore + manifesto sozinhos ultrapassarem max_chars
+            if len(final_context) > max_chars and active_tree:
+                active_tree = (
+                    "/* " + "-" * 76 + " */\n"
+                    "/* ESTRUTURA DO ESCOPO (truncada para respeitar max_chars)\n"
+                    "/* " + "-" * 76 + " */\n\n"
+                )
+                final_context, integrity_summary, final_omitted, included_files = _assemble(
+                    included_pairs, omitted_by_limit, active_tree, manifest_limit
+                )
+
+            if len(final_context) > max_chars:
+                for smaller_limit in (20, 5, 0):
+                    manifest_limit = smaller_limit
+                    final_context, integrity_summary, final_omitted, included_files = _assemble(
+                        included_pairs, omitted_by_limit, active_tree, manifest_limit
+                    )
+                    if len(final_context) <= max_chars:
+                        break
+
+            # Garantia matemática final: nunca exceder max_chars
+            if len(final_context) > max_chars:
+                suffix = "\n/* LIMITE DE CARACTERES ATINGIDO (truncado) */\n"
+                if max_chars > len(suffix):
+                    final_context = final_context[: max_chars - len(suffix)] + suffix
+                else:
+                    final_context = final_context[:max_chars]
+        else:
+            included_pairs = list(candidate_blocks)
+            omitted_by_limit = []
+            final_context, integrity_summary, final_omitted, included_files = _assemble(
+                included_pairs, omitted_by_limit
+            )
 
         truncated = len(omitted_by_limit) > 0
 
