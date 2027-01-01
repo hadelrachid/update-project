@@ -107,7 +107,10 @@ class TestV140AuditIntegrity(unittest.TestCase):
         manifest_text = resp["result"]["content"][1]["text"]
         self.assertTrue(manifest_text.startswith("INTEGRITY_MANIFEST_JSON:"))
         manifest_json = json.loads(manifest_text.split("\n", 1)[1])
-        self.assertEqual(manifest_json["completeness"], "COMPLETO")
+        # Como src/secret.py foi ignorado pelo .gitignore, COMPLETUDE deve ser PARCIAL (honesto!)
+        self.assertEqual(manifest_json["completeness"], "PARCIAL")
+        omitted_map = {item["path"]: item["reason"] for item in manifest_json["omitted_items"]}
+        self.assertEqual(omitted_map.get("src/secret.py"), ".gitignore")
 
     def test_latin1_fallback_preserves_accents_and_reports_warning(self):
         latin_file = os.path.join(self.test_dir, "legado.php")
@@ -142,6 +145,63 @@ class TestV140AuditIntegrity(unittest.TestCase):
             part2 = f.read()
         self.assertIn("PARTE: 02/", part2)
         self.assertIn("ANTERIOR: 01", part2)
+
+    def test_partial_selection_and_ignored_dirs_never_claim_completo(self):
+        os.makedirs(os.path.join(self.test_dir, "vendor", "lib"), exist_ok=True)
+        with open(os.path.join(self.test_dir, "vendor", "lib", "dep.php"), "w", encoding="utf-8") as f:
+            f.write("<?php // dep\n")
+        with open(os.path.join(self.test_dir, ".env"), "w", encoding="utf-8") as f:
+            f.write("SECRET=123\n")
+        main_py = os.path.join(self.test_dir, "main.py")
+        other_py = os.path.join(self.test_dir, "outro.py")
+        with open(main_py, "w", encoding="utf-8") as f:
+            f.write("print('main')\n")
+        with open(other_py, "w", encoding="utf-8") as f:
+            f.write("print('outro')\n")
+
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        out_txt = os.path.join(self.test_dir, "out.txt")
+        # Exporta APENAS main.py
+        meta = ReportGenerator().generate(self.test_dir, {main_py}, file_filter, out_txt)
+
+        self.assertEqual(meta["integrity"]["completeness"], "PARCIAL")
+        omitted_map = {item["path"]: item["reason"] for item in meta["integrity"]["omitted_items"]}
+        self.assertEqual(omitted_map.get("vendor/"), "regra padrão")
+        self.assertEqual(omitted_map.get(".env"), "regra padrão")
+        self.assertEqual(omitted_map.get("outro.py"), "não selecionado")
+
+    def test_gitignore_negation_keeps_explicitly_included_file(self):
+        with open(os.path.join(self.test_dir, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("*.log\n!keep.log\n")
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir, respect_gitignore=True)
+        self.assertTrue(file_filter.should_ignore_file("debug.log"))
+        self.assertFalse(file_filter.should_ignore_file("keep.log"))
+
+    def test_secret_scrubber_masks_unquoted_password_and_smtp_password(self):
+        sample = "PASSWORD=minha_senha_123\nSMTP_PASSWORD=smtp_secret_456\n"
+        sanitized, count, lines = SecretScrubber.scrub_with_details(sample)
+        self.assertEqual(count, 2)
+        self.assertEqual(lines, [1, 2])
+        self.assertNotIn("minha_senha_123", sanitized)
+        self.assertNotIn("smtp_secret_456", sanitized)
+
+    def test_reexport_with_fewer_chunks_removes_stale_part_files(self):
+        f1 = os.path.join(self.test_dir, "small.py")
+        with open(f1, "w", encoding="utf-8") as f:
+            f.write("print('ok')\n")
+        out_txt = os.path.join(self.test_dir, "out.txt")
+        stale_p2 = os.path.join(self.test_dir, "out_part2.txt")
+        stale_p3 = os.path.join(self.test_dir, "out_part3.txt")
+        with open(stale_p2, "w", encoding="utf-8") as f:
+            f.write("stale 2")
+        with open(stale_p3, "w", encoding="utf-8") as f:
+            f.write("stale 3")
+
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        meta = ReportGenerator().generate(self.test_dir, {f1}, file_filter, out_txt, max_kb=10)
+        self.assertEqual(len(meta["chunk_files"]), 1)
+        self.assertFalse(os.path.exists(stale_p2))
+        self.assertFalse(os.path.exists(stale_p3))
 
 
 if __name__ == "__main__":

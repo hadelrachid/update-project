@@ -62,10 +62,10 @@ class SecretScrubber:
             ),
             r"\1[REDACTED_SECRET]\3",
         ),
-        # Atribuições sem aspas (.env / shell / ini): DB_PASSWORD=minhasenha
+        # Atribuições sem aspas (.env / shell / ini): PASSWORD=..., SMTP_PASSWORD=..., DB_PASSWORD=...
         (
             re.compile(
-                r"""(^|\n)([ \t]*(?:export\s+)?(?:DB_PASS(?:WORD)?|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY)[ \t]*=[ \t]*)([^\s#'"\r\n]{4,})""",
+                r"""(^|\n)([ \t]*(?:export\s+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|DB_PASS|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY)[ \t]*=[ \t]*)([^\s#'"\r\n]{4,})""",
                 re.IGNORECASE,
             ),
             r"\1\2[REDACTED_SECRET]",

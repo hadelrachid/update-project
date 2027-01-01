@@ -1,11 +1,15 @@
+import glob
 import os
 import time
 from datetime import datetime
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
+from config.settings import is_test_file
 from core.filters import FileFilter
 from core.fs_utils import atomic_replace, read_text_resilient, safe_remove
 from core.manifest import build_integrity_summary, format_integrity_manifest
+from core.models import FileNode
+from core.scanner import Scanner
 from core.security import SecretScrubber
 from core.tree_formatter import TreeFormatter
 from version import __app_name__, __version__
@@ -47,12 +51,40 @@ class ReportGenerator:
 
         files_to_read: List[str] = []
         omitted_items: List[Tuple[str, str]] = []
-        abs_output = os.path.abspath(output_file)
+        omitted_seen: Set[str] = set()
+        abs_output = os.path.normcase(os.path.abspath(output_file))
+        selected_norm = {os.path.normcase(os.path.abspath(p)) for p in selected_paths}
+
+        def _add_omitted(rel_path: str, reason: str):
+            if rel_path not in omitted_seen:
+                omitted_seen.add(rel_path)
+                omitted_items.append((rel_path, reason))
+
+        # Inventário completo do diretório raiz: captura pastas/arquivos ignorados e itens não selecionados
+        if os.path.isdir(root_path):
+            inv_scanner = Scanner(root_path, file_filter, is_test_file)
+            inv_root = inv_scanner.scan()
+            for ign_rel, ign_reason in inv_scanner.ignored_items:
+                _add_omitted(ign_rel, ign_reason)
+
+            def _check_unselected(node: FileNode):
+                for child in node.children:
+                    if child.is_dir:
+                        _check_unselected(child)
+                    else:
+                        child_norm = os.path.normcase(os.path.abspath(child.path))
+                        if child_norm == abs_output:
+                            continue
+                        if child_norm not in selected_norm:
+                            rel_child = os.path.relpath(child.path, root_path).replace("\\", "/")
+                            _add_omitted(rel_child, "não selecionado")
+
+            _check_unselected(inv_root)
 
         for p in sorted(selected_paths):
             if os.path.isdir(p):
                 continue
-            if os.path.abspath(p) == abs_output or p.lower().endswith(".tmp"):
+            if os.path.normcase(os.path.abspath(p)) == abs_output or p.lower().endswith(".tmp"):
                 continue
             rel = os.path.relpath(p, root_path).replace("\\", "/")
             if hasattr(file_filter, "evaluate_for_report"):
@@ -63,7 +95,7 @@ class ReportGenerator:
             if allowed:
                 files_to_read.append(p)
             else:
-                omitted_items.append((rel, reason or "filtrado"))
+                _add_omitted(rel, reason or "filtrado")
 
         total_files = len(files_to_read)
         project_name = os.path.basename(os.path.normpath(root_path))
@@ -182,6 +214,9 @@ class ReportGenerator:
 
             total_parts = len(grouped_parts)
             base_no_ext, ext = os.path.splitext(output_file)
+            # Remove partes antigas residuais (_part1.txt, _part2.txt...) para evitar mistura de versões
+            for stale_part in glob.glob(f"{base_no_ext}_part*{ext}"):
+                safe_remove(stale_part)
             for idx, chunks in enumerate(grouped_parts, 1):
                 chunk_path = f"{base_no_ext}_part{idx}{ext}"
                 chunk_tmp = chunk_path + ".tmp"

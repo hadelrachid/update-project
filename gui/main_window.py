@@ -121,7 +121,7 @@ class MainWindow(QMainWindow):
         self.chk_gitignore = QCheckBox("Respeitar .gitignore do projeto")
         self.chk_gitignore.setChecked(True)
         self.chk_gitignore.stateChanged.connect(self._on_profile_changed)
-        self.chk_scrub_secrets = QCheckBox("Mascarar segredos (API keys / tokens)")
+        self.chk_scrub_secrets = QCheckBox("Mascarar segredos no .txt/Clipboard (ZIP mantém originais)")
         self.chk_scrub_secrets.setChecked(True)
         options_layout.addWidget(self.chk_gitignore)
         options_layout.addWidget(self.chk_scrub_secrets)

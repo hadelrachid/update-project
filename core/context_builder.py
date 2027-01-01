@@ -197,16 +197,53 @@ class ContextBuilder:
         selected_paths_override: Optional[Set[str]] = None,
     ) -> Dict[str, Any]:
         """Monta o contexto estruturado de auditoria em memória, com manifesto de integridade completo."""
+        real_root = self._validate_root(root_path)
+        inv_scanner = Scanner(real_root, file_filter, is_test_file)
+        inv_root = inv_scanner.scan()
+
+        omitted_items: List[Tuple[str, str]] = []
+        omitted_seen: Set[str] = set()
+
+        def _add_omitted(rel_path: str, reason: str):
+            if rel_path not in omitted_seen:
+                omitted_seen.add(rel_path)
+                omitted_items.append((rel_path, reason))
+
+        for ign_rel, ign_reason in inv_scanner.ignored_items:
+            _add_omitted(ign_rel, ign_reason)
+
         if selected_paths_override is not None:
-            real_root = self._validate_root(root_path)
             selected_paths = set(selected_paths_override)
+            unselected_reason = "não selecionado"
         else:
-            real_root, selected_paths, _, _ = self.collect_paths(
-                root_path, file_filter, subpaths=subpaths
-            )
+            resolved_subpaths = self._resolve_subpaths(real_root, subpaths)
+            selected_paths = set()
+            unselected_reason = "fora do escopo"
+
+            def _collect_scoped(node: FileNode):
+                for child in node.children:
+                    if child.is_dir:
+                        _collect_scoped(child)
+                    else:
+                        if self._matches_subpaths(child.path, resolved_subpaths):
+                            selected_paths.add(child.path)
+
+            _collect_scoped(inv_root)
+
+        selected_norm = {os.path.normcase(os.path.abspath(p)) for p in selected_paths}
+
+        def _record_unselected(node: FileNode):
+            for child in node.children:
+                if child.is_dir:
+                    _record_unselected(child)
+                else:
+                    if os.path.normcase(os.path.abspath(child.path)) not in selected_norm:
+                        rel_child = os.path.relpath(child.path, real_root).replace("\\", "/")
+                        _add_omitted(rel_child, unselected_reason)
+
+        _record_unselected(inv_root)
 
         files_to_read: List[str] = []
-        omitted_items: List[Tuple[str, str]] = []
         for p in sorted(selected_paths):
             if os.path.isdir(p):
                 continue
@@ -219,7 +256,7 @@ class ContextBuilder:
             if allowed:
                 files_to_read.append(p)
             else:
-                omitted_items.append((rel, reason or "filtrado"))
+                _add_omitted(rel, reason or "filtrado")
 
         project_name = os.path.basename(os.path.normpath(real_root))
         profile_name = getattr(file_filter, "profile", "audit").upper()

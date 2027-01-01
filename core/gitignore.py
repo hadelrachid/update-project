@@ -1,11 +1,11 @@
 import os
-from typing import List
+from typing import List, Tuple
 
 
-def load_gitignore_patterns(root_path: str) -> List[str]:
+def load_gitignore_rules(root_path: str) -> List[Tuple[str, bool]]:
     """
-    Lê o arquivo `.gitignore` na raiz do projeto (se existir) e extrai
-    padrões compatíveis com `fnmatch` para filtrar arquivos e diretórios.
+    Lê o arquivo `.gitignore` na raiz do projeto (se existir) e retorna uma lista
+    ordenada de tuplas `(pattern, is_negated)`, preservando regras de negação (`!keep.log`).
     """
     if not root_path:
         return []
@@ -13,22 +13,30 @@ def load_gitignore_patterns(root_path: str) -> List[str]:
     if not os.path.isfile(gitignore_path):
         return []
 
-    patterns: List[str] = []
+    rules: List[Tuple[str, bool]] = []
     try:
         with open(gitignore_path, "r", encoding="utf-8", errors="ignore") as f:
             for raw_line in f:
                 line = raw_line.strip()
-                # Ignora linhas vazias, comentários e negações (!)
-                if not line or line.startswith("#") or line.startswith("!"):
+                if not line or line.startswith("#"):
                     continue
-                # Normaliza barra inicial e barra final (ex: "/build/" -> "build")
+                is_negated = line.startswith("!")
+                if is_negated:
+                    line = line[1:].strip()
                 cleaned = line.strip("/")
                 if not cleaned:
                     continue
-                # Se for caminho relativo com subpasta simples, extrai também o nome-base quando seguro
-                if cleaned not in patterns:
-                    patterns.append(cleaned)
+                rules.append((cleaned, is_negated))
     except OSError:
         return []
 
+    return rules
+
+
+def load_gitignore_patterns(root_path: str) -> List[str]:
+    """Compatibilidade: retorna apenas padrões positivos (não-negados) do `.gitignore`."""
+    patterns: List[str] = []
+    for pat, is_negated in load_gitignore_rules(root_path):
+        if not is_negated and pat not in patterns:
+            patterns.append(pat)
     return patterns
