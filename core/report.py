@@ -15,24 +15,32 @@ from core.tree_formatter import TreeFormatter
 from version import __app_name__, __version__
 
 
-def _split_oversized_block(block: str, max_payload_bytes: int) -> List[str]:
-    """Divide um bloco de arquivo individual que excede o limite de bytes da parte."""
+def _split_oversized_block(
+    block: str, max_payload_bytes: int, file_label: Optional[str] = None
+) -> List[str]:
+    """Divide um bloco de arquivo individual que excede o limite de bytes da parte, preservando identificação."""
     if len(block.encode("utf-8")) <= max_payload_bytes:
         return [block]
+
+    cont_header = f"// Arquivo: {file_label} (continuação)\n" if file_label else ""
+    cont_header_bytes = len(cont_header.encode("utf-8"))
+    effective_budget = max(128, max_payload_bytes - cont_header_bytes)
 
     slices: List[str] = []
     current_lines: List[str] = []
     current_size = 0
     for line in block.splitlines(keepends=True):
         line_bytes = len(line.encode("utf-8"))
-        if current_lines and (current_size + line_bytes > max_payload_bytes):
-            slices.append("".join(current_lines))
+        if current_lines and (current_size + line_bytes > effective_budget):
+            prefix = cont_header if slices else ""
+            slices.append(prefix + "".join(current_lines))
             current_lines = []
             current_size = 0
         current_lines.append(line)
         current_size += line_bytes
     if current_lines:
-        slices.append("".join(current_lines))
+        prefix = cont_header if slices else ""
+        slices.append(prefix + "".join(current_lines))
     return slices
 
 
@@ -107,7 +115,7 @@ class ReportGenerator:
         encoding_warnings: List[Tuple[str, str]] = []
         redacted_files: Dict[str, List[int]] = {}
         redacted_secrets = 0
-        rendered_blocks: List[str] = []
+        rendered_blocks: List[Tuple[str, str]] = []
 
         last_emit = 0.0
         for i, f_path in enumerate(files_to_read, 1):
@@ -130,16 +138,18 @@ class ReportGenerator:
                 read_errors.append((relative_path, str(e)))
                 content = f"// [Erro de leitura no arquivo: {e}]"
 
+            file_label = f"{project_name}/{relative_path}"
             block = (
                 "/* " + "-" * 76 + " */\n"
-                f"// Arquivo: {project_name}/{relative_path}\n"
+                f"// Arquivo: {file_label}\n"
                 "/* " + "-" * 76 + " */\n\n"
                 f"{content}\n\n"
             )
-            rendered_blocks.append(block)
+            rendered_blocks.append((file_label, block))
 
-        body_text = "".join(rendered_blocks)
-        body_bytes = len(body_text.encode("utf-8"))
+        body_text = "".join(b for _, b in rendered_blocks)
+        static_header_overhead = 1200 + len(tree_str.encode("utf-8"))
+        body_bytes = len(body_text.encode("utf-8")) + static_header_overhead
 
         integrity_summary = build_integrity_summary(
             included_count=total_files,
@@ -147,7 +157,7 @@ class ReportGenerator:
             redacted_files=redacted_files,
             encoding_warnings=encoding_warnings,
             read_errors=read_errors,
-            content_bytes=body_bytes + len(tree_str.encode("utf-8")),
+            content_bytes=body_bytes,
         )
         integrity_block = format_integrity_manifest(integrity_summary)
 
@@ -193,10 +203,10 @@ class ReportGenerator:
             header_reserve = 320  # margem segura para cabeçalho de continuidade da parte
             payload_budget = max(256, max_bytes - header_reserve)
 
-            # Quebra blocos individuais maiores que o orçamento para garantir respeito ao limite
+            # Quebra blocos individuais maiores que o orçamento mantendo cabeçalho // Arquivo: (continuação)
             sized_slices: List[str] = []
-            for block in rendered_blocks:
-                sized_slices.extend(_split_oversized_block(block, payload_budget))
+            for file_label, block in rendered_blocks:
+                sized_slices.extend(_split_oversized_block(block, payload_budget, file_label=file_label))
 
             grouped_parts: List[List[str]] = []
             current_parts: List[str] = []

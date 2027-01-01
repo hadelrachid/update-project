@@ -5,7 +5,7 @@ from typing import List, Tuple
 class SecretScrubber:
     """
     Detector e mascarador de segredos/credenciais para evitar vazamentos acidentais
-    ao enviar contexto consolidado para modelos de IA.
+    ao enviar contexto consolidado para modelos de IA, evitando falsos positivos em código legítimo.
     """
 
     _PATTERNS: List[Tuple[re.Pattern, str]] = [
@@ -46,26 +46,27 @@ class SecretScrubber:
             ),
             r"\1[REDACTED_SECRET]\3",
         ),
-        # JSON: "password": "...", "api_key": "...", "secret": "...", "token": "..."
+        # JSON: "password": "...", "token": "...", "api_key": "...", "secret": "..."
         (
             re.compile(
-                r"""(["'](?:password|passwd|db_password|api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key)["']\s*:\s*["'])([^"'\s]{4,})(["'])""",
+                r"""(["'](?:[a-z0-9_-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key))["']\s*:\s*["'])([^"'\s]{4,})(["'])""",
                 re.IGNORECASE,
             ),
             r"\1[REDACTED_SECRET]\3",
         ),
-        # Atribuições com aspas (Python/PHP/JS/YAML): DB_PASSWORD = "..."
+        # Atribuições com aspas (Python/PHP/JS/YAML): password = "...", PASSWORD="...", SECRET_KEY: "..."
         (
             re.compile(
-                r"""((?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|db[_-]?pass(?:word)?|client[_-]?secret)\s*[:=]\s*['"])([^'"\s]{6,})(['"])""",
+                r"""(\b(?:[a-z0-9_]*(?:password|passwd|db_pass|api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key))\s*[:=]\s*['"])([^'"\s]{4,})(['"])""",
                 re.IGNORECASE,
             ),
             r"\1[REDACTED_SECRET]\3",
         ),
-        # Atribuições sem aspas (.env / shell / ini): PASSWORD=..., SMTP_PASSWORD=..., DB_PASSWORD=...
+        # Atribuições sem aspas (.env / YAML / shell): PASSWORD=..., SMTP_PASSWORD=..., SECRET_KEY: ...
+        # Evita falsos positivos em expressões de código (não casa valores com (), $, {}, [], ou chamadas com ponto)
         (
             re.compile(
-                r"""(^|\n)([ \t]*(?:export\s+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|DB_PASS|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY)[ \t]*=[ \t]*)([^\s#'"\r\n]{4,})""",
+                r"""(^|\n)([ \t]*(?:export\s+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|DB_PASS|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY)[ \t]*[:=][ \t]*)([^\s#'"()$\{\}\[\]\.,;\r\n]{4,})(?=[ \t]*(?:#.*)?(?:\r?\n|$))""",
                 re.IGNORECASE,
             ),
             r"\1\2[REDACTED_SECRET]",
@@ -90,9 +91,7 @@ class SecretScrubber:
             if not matches:
                 continue
             for m in matches:
-                # Calcula número da linha (1-indexed) do início do match no texto atual
                 start_line = sanitized.count("\n", 0, m.start()) + 1
-                # Se o grupo 1 começa com '\n' (padrão sem aspas), ajusta +1 linha
                 if m.group(0).startswith("\n"):
                     start_line += 1
                 affected_lines.add(start_line)

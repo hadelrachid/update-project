@@ -48,12 +48,12 @@ class TestV140AuditIntegrity(unittest.TestCase):
         self.assertIn("Uppercase Markdown", ctx)
         self.assertIn("$color: #333;", ctx)
 
-        # Binário e minificado devem aparecer registrados como omitidos com motivo no manifesto
+        # Binário e minificado são exclusões de regra -> COMPLETO (com exclusões de regra), nunca silenciosos
         omitted_map = {item["path"]: item["reason"] for item in result["integrity"]["omitted_items"]}
         self.assertEqual(omitted_map.get("logo.png"), "binário")
         self.assertEqual(omitted_map.get("app.min.js"), "minificado")
-        self.assertEqual(result["integrity"]["completeness"], "PARCIAL")
-        self.assertIn("COMPLETUDE: PARCIAL", ctx)
+        self.assertEqual(result["integrity"]["completeness"], "COMPLETO (com exclusões de regra)")
+        self.assertIn("COMPLETUDE: COMPLETO (com exclusões de regra)", ctx)
 
     def test_secret_scrubber_covers_wordpress_json_unquoted_and_db_urls_with_line_numbers(self):
         sample = (
@@ -107,8 +107,8 @@ class TestV140AuditIntegrity(unittest.TestCase):
         manifest_text = resp["result"]["content"][1]["text"]
         self.assertTrue(manifest_text.startswith("INTEGRITY_MANIFEST_JSON:"))
         manifest_json = json.loads(manifest_text.split("\n", 1)[1])
-        # Como src/secret.py foi ignorado pelo .gitignore, COMPLETUDE deve ser PARCIAL (honesto!)
-        self.assertEqual(manifest_json["completeness"], "PARCIAL")
+        # Exclusão apenas por regra .gitignore -> COMPLETO (com exclusões de regra) com o item listado
+        self.assertEqual(manifest_json["completeness"], "COMPLETO (com exclusões de regra)")
         omitted_map = {item["path"]: item["reason"] for item in manifest_json["omitted_items"]}
         self.assertEqual(omitted_map.get("src/secret.py"), ".gitignore")
 
@@ -145,6 +145,8 @@ class TestV140AuditIntegrity(unittest.TestCase):
             part2 = f.read()
         self.assertIn("PARTE: 02/", part2)
         self.assertIn("ANTERIOR: 01", part2)
+        self.assertIn("// Arquivo:", part2)
+        self.assertIn("(continuação)", part2)
 
     def test_partial_selection_and_ignored_dirs_never_claim_completo(self):
         os.makedirs(os.path.join(self.test_dir, "vendor", "lib"), exist_ok=True)
@@ -202,6 +204,74 @@ class TestV140AuditIntegrity(unittest.TestCase):
         self.assertEqual(len(meta["chunk_files"]), 1)
         self.assertFalse(os.path.exists(stale_p2))
         self.assertFalse(os.path.exists(stale_p3))
+
+    def test_cli_does_not_leak_gitignore_relative_dir(self):
+        from main import run_cli
+
+        os.makedirs(os.path.join(self.test_dir, "src", "private"), exist_ok=True)
+        with open(os.path.join(self.test_dir, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("src/private/\n")
+        with open(os.path.join(self.test_dir, "src", "private", "secret.py"), "w", encoding="utf-8") as f:
+            f.write("TOP_SECRET_LEAK = 'nao_pode_vazar'\n")
+        with open(os.path.join(self.test_dir, "src", "app.py"), "w", encoding="utf-8") as f:
+            f.write("print('ok')\n")
+
+        run_cli(self.test_dir, profile="audit", respect_gitignore=True)
+        project_name = os.path.basename(os.path.normpath(self.test_dir))
+        txt_path = os.path.join(self.test_dir, f"{project_name}.txt")
+        with open(txt_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("print('ok')", content)
+        self.assertNotIn("TOP_SECRET_LEAK", content)
+
+    def test_secret_scrubber_preserves_valid_code_and_masks_quoted_and_yaml_secrets(self):
+        sample = (
+            'password = os.environ.get("DB_PASS")\n'
+            'password = "real_pass_123"\n'
+            'PASSWORD="real_pass_456"\n'
+            'SECRET_KEY: yaml_secret_789\n'
+            '{"token": "json_tok_999"}\n'
+        )
+        sanitized, count, lines = SecretScrubber.scrub_with_details(sample)
+        # Linha 1 (código legítimo) deve permanecer intacta!
+        self.assertIn('password = os.environ.get("DB_PASS")', sanitized)
+        self.assertNotIn("real_pass_123", sanitized)
+        self.assertNotIn("real_pass_456", sanitized)
+        self.assertNotIn("yaml_secret_789", sanitized)
+        self.assertNotIn("json_tok_999", sanitized)
+        self.assertEqual(lines, [2, 3, 4, 5])
+        self.assertEqual(count, 4)
+
+    def test_mcp_line_pagination_reads_large_file_slices(self):
+        big_py = os.path.join(self.test_dir, "big.py")
+        with open(big_py, "w", encoding="utf-8") as f:
+            for i in range(1, 51):
+                f.write(f"line_{i} = {i}\n")
+
+        server = McpServer()
+        resp = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 99,
+                "method": "tools/call",
+                "params": {
+                    "name": "get_module_context",
+                    "arguments": {
+                        "path": self.test_dir,
+                        "subpaths": ["big.py"],
+                        "start_line": 10,
+                        "end_line": 15,
+                        "include_tree": False,
+                    },
+                },
+            }
+        )
+        self.assertFalse(resp["result"]["isError"])
+        text = resp["result"]["content"][0]["text"]
+        self.assertIn("line_10 = 10", text)
+        self.assertIn("line_15 = 15", text)
+        self.assertNotIn("line_9 = 9", text)
+        self.assertNotIn("line_16 = 16", text)
 
 
 if __name__ == "__main__":

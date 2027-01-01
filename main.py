@@ -40,16 +40,25 @@ def run_cli(
 
     print("==> Escaneando arquivos do projeto...")
     scanner = Scanner(root_path, file_filter, is_test_file)
-    scanner.scan(progress_callback=lambda ev: print(f"    [SCAN] Pastas: {ev.total_dirs} | Arquivos: {ev.total_files} -> {ev.current_item}") if hasattr(ev, 'current_item') else print(f"    [SCAN] {ev}"))
+    root_node = scanner.scan(
+        progress_callback=lambda ev: print(
+            f"    [SCAN] Pastas: {ev.total_dirs} | Arquivos: {ev.total_files} -> {ev.current_item}"
+        )
+        if hasattr(ev, "current_item")
+        else print(f"    [SCAN] {ev}")
+    )
 
-    # Seleciona todos os arquivos encontrados recursivamente respeitando as regras do perfil
+    # Coleta caminhos diretamente da árvore filtrada do Scanner (evita os.walk duplicado e vazamento de .gitignore)
     selected_paths = set()
-    for root, dirs, files in os.walk(root_path):
-        # Filtra pastas ignoradas de acordo com o perfil
-        dirs[:] = [d for d in dirs if not file_filter.should_ignore_dir(d)]
-        for f in files:
-            if not file_filter.should_ignore_file(f, is_test_file(f)):
-                selected_paths.add(os.path.join(root, f))
+
+    def _collect_from_tree(node):
+        for child in node.children:
+            if child.is_dir:
+                _collect_from_tree(child)
+            else:
+                selected_paths.add(child.path)
+
+    _collect_from_tree(root_node)
 
     report_gen = ReportGenerator()
     compressor = Compressor()

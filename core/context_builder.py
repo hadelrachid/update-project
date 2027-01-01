@@ -195,6 +195,8 @@ class ContextBuilder:
         include_tree: bool = True,
         scrub_secrets: bool = True,
         selected_paths_override: Optional[Set[str]] = None,
+        start_line: Optional[int] = None,
+        end_line: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Monta o contexto estruturado de auditoria em memória, com manifesto de integridade completo."""
         real_root = self._validate_root(root_path)
@@ -295,13 +297,22 @@ class ContextBuilder:
                     if count > 0:
                         redacted_secrets += count
                         redacted_files[rel_path] = lines
+                if start_line is not None or end_line is not None:
+                    all_lines = content.splitlines(keepends=True)
+                    s_idx = max(1, int(start_line or 1)) - 1
+                    e_idx = int(end_line) if end_line is not None else len(all_lines)
+                    content = "".join(all_lines[s_idx:e_idx])
+                    rel_display = f"{rel_path} (linhas {s_idx + 1}-{min(e_idx, len(all_lines))} de {len(all_lines)})"
+                else:
+                    rel_display = rel_path
             except Exception as exc:
                 read_errors.append((rel_path, str(exc)))
                 content = f"// [Erro de leitura no arquivo: {exc}]"
+                rel_display = rel_path
 
             block = (
                 "/* " + "-" * 76 + " */\n"
-                f"// Arquivo: {project_name}/{rel_path}\n"
+                f"// Arquivo: {project_name}/{rel_display}\n"
                 "/* " + "-" * 76 + " */\n\n"
                 f"{content}\n\n"
             )
@@ -317,13 +328,14 @@ class ContextBuilder:
             included_files.append(rel_path)
 
         body_text = "".join(file_blocks)
+        est_full_bytes = len((tree_section + body_text).encode("utf-8")) + 1200
         integrity_summary = build_integrity_summary(
             included_count=len(included_files),
             omitted_items=omitted_items,
             redacted_files=redacted_files,
             encoding_warnings=encoding_warnings,
             read_errors=read_errors,
-            content_bytes=len((tree_section + body_text).encode("utf-8")),
+            content_bytes=est_full_bytes,
         )
         integrity_block = format_integrity_manifest(integrity_summary)
 

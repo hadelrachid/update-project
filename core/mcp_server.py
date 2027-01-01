@@ -127,6 +127,14 @@ class McpServer:
                             "default": True,
                             "description": "Inclui a árvore de diretórios do escopo no topo do contexto.",
                         },
+                        "start_line": {
+                            "type": "integer",
+                            "description": "Linha inicial (1-indexed) para paginação de arquivos grandes via subpaths.",
+                        },
+                        "end_line": {
+                            "type": "integer",
+                            "description": "Linha final (inclusive, 1-indexed) para paginação de arquivos grandes.",
+                        },
                     },
                     "required": ["path"],
                 },
@@ -183,12 +191,16 @@ class McpServer:
         if name == "get_module_context":
             max_chars = int(args.get("max_chars", 200_000))
             include_tree = bool(args.get("include_tree", True))
+            start_line = args.get("start_line")
+            end_line = args.get("end_line")
             data = self.context_builder.build_context(
                 path,
                 file_filter,
                 subpaths=subpaths,
                 max_chars=max_chars,
                 include_tree=include_tree,
+                start_line=int(start_line) if start_line is not None else None,
+                end_line=int(end_line) if end_line is not None else None,
             )
             return {
                 "content": [

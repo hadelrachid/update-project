@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.0)
+[![Version](https://img.shields.io/badge/version-1.4.2-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -30,13 +30,13 @@ O **Update-Project** resolve isso de forma simples:
 
 ---
 
-## ✨ Principais Recursos (v1.4.0)
+## ✨ Principais Recursos (v1.4.2)
 
-- **Manifesto de Integridade e Completude (GUI, CLI e MCP)**: informa explicitamente `COMPLETUDE: COMPLETO | PARCIAL`, arquivos omitidos com motivo (`binário`, `minificado`, `limite`), linhas alteradas pelo mascaramento de segredos e fallbacks de codificação (`cp1252`/`latin-1`).
+- **Manifesto de Integridade e Completude (GUI, CLI e MCP)**: diferencia `COMPLETO`, `COMPLETO (com exclusões de regra)` e `PARCIAL` (quando há limite, erro ou arquivos não selecionados), listando motivos de exclusão, linhas mascaradas e fallbacks de codificação (`cp1252`/`latin-1`).
 - **Detecção universal de código por conteúdo**: inclui `Dockerfile`, `Makefile`, `.go`, `.java`, `.toml`, `.scss`, `.MD` e qualquer arquivo textual automaticamente — sem lista fixa de extensões.
-- **Contador de tokens em tempo real (apenas texto) + Copiar Contexto (`Ctrl+C`)**: calcula estimativa heurística ignorando binários/imagens e copia o contexto direto na memória sem criar `.txt`.
-- **Escudo anti-vazamento de segredos (*Secret Scrubber*)**: mascara API keys, `define('DB_PASSWORD', ...)` (WordPress), JSON `"password"`, URLs de banco (`postgres://...`), `.env.*`, `*.pem` e `*.key`, informando exatamente quais linhas foram alteradas.
-- **Suporte nativo a `.gitignore` (inclusive caminhos relativos e no MCP) + divisão em lotes (`--max-kb`)** com cabeçalhos de continuidade (`PARTE 02/05`).
+- **Estimativa heurística de tokens em tempo real (apenas texto) + botão Copiar Contexto**: exibe estimativa baseada no tamanho textual (ignorando binários/imagens) sem garantia de equivalência exata com tokenizadores específicos, e copia o contexto direto para a área de transferência sem criar `.txt`.
+- **Escudo anti-vazamento de segredos (*Secret Scrubber*)**: mascara API keys, `define('DB_PASSWORD', ...)` (WordPress), JSON `"password"`/`"token"`, URLs de banco (`postgres://...`), `PASSWORD=...` sem aspas, `.env.*`, `*.pem` e `*.key` no `.txt`/Clipboard/MCP sem corromper código legítimo (`os.environ.get(...)`), informando exatamente quais linhas foram alteradas.
+- **Suporte nativo a `.gitignore` (inclusive caminhos relativos, negações `!keep.log` e no MCP) + divisão em lotes (`--max-kb`)** com cabeçalhos de continuidade (`PARTE 02/05`) e identificação `// Arquivo: ... (continuação)`.
 - **Pronto para Agent Skills (`SKILL.md`) e `pip install`**: compatível com Claude Code, Cursor, Codex, Antigravity e instalável via `pyproject.toml`.
 - **Executáveis prontos para Windows, Linux e macOS**: compilados automaticamente via GitHub Actions na aba [Releases](https://github.com/hadelrachid/update-project/releases) — sem precisar instalar Python.
 - **Performance em projetos grandes (WordPress, monorepos, milhares de arquivos)**:
@@ -49,7 +49,7 @@ O **Update-Project** resolve isso de forma simples:
 - **Preferências salvas por projeto**: lembra o último diretório aberto, suas regras de exceção globais e quais pastas você desmarcou em cada projeto.
 - **Escrita atômica resiliente no Windows**: grava em `.tmp` e substitui com retentativas progressivas contra bloqueios momentâneos de antivírus/indexador (`WinError 32`).
 - **Aba "Integração IA (MCP)" pronta na interface**: gera o JSON com o caminho exato do seu PC e copia com 1 clique.
-- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **32 testes automatizados**.
+- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **49 testes automatizados**.
 
 ---
 
@@ -83,11 +83,17 @@ python main.py
 
 ### 3. Linha de Comando (CLI)
 ```bash
-# Perfil completo com testes e documentação
-python main.py "C:\caminho\do\seu\projeto" --profile audit
+# Perfil completo respeitando .gitignore (com testes e documentação)
+python main.py "C:\caminho\do\seu\projeto" --profile audit --gitignore
 
-# Perfil enxuto para entrega
-python main.py "C:\caminho\do\seu\projeto" --profile dist
+# Dividir projeto grande em partes de até 150 KB
+python main.py "C:\caminho\do\seu\projeto" --profile audit --gitignore --max-kb 150
+
+# Perfil enxuto para entrega (sem mascarar segredos se desejar)
+python main.py "C:\caminho\do\seu\projeto" --profile dist --gitignore --no-scrub
+
+# Executar direto na pasta atual
+python main.py --cli --gitignore
 
 # Verificar versão
 python main.py --version

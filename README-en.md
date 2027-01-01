@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.0)
+[![Version](https://img.shields.io/badge/version-1.4.2-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -30,13 +30,13 @@ When auditing a real-world codebase across multiple AI models (ChatGPT, Claude, 
 
 ---
 
-## ✨ Key Highlights (v1.4.0)
+## ✨ Key Highlights (v1.4.2)
 
-- **Unified Integrity & Completeness Manifesto (GUI, CLI & MCP)**: explicitly reports `COMPLETUDE: COMPLETO | PARCIAL`, omitted files with reasons (`binary`, `minified`, `limit`), exact lines redacted by secret scrubbing, and encoding fallbacks (`cp1252`/`latin-1`).
+- **Unified Integrity & Completeness Manifesto (GUI, CLI & MCP)**: distinguishes `COMPLETO`, `COMPLETO (com exclusões de regra)`, and `PARCIAL` (when truncated, unselected, or unreadable), reporting omitted items with reasons, exact redacted line numbers, and encoding fallbacks (`cp1252`/`latin-1`).
 - **Universal Content-Based Text Detection**: automatically captures `Dockerfile`, `Makefile`, `.go`, `.java`, `.toml`, `.scss`, `.MD`, and any text source file without a hardcoded extension allowlist.
-- **Text-Only Live Token Estimator + One-Click Copy Context**: estimates tokens accurately without counting binary images, and copies context straight to clipboard.
-- **Hardened Secret Scrubber**: redacts API keys, WordPress `define('DB_PASSWORD', ...)`, JSON passwords, database URLs (`postgres://...`), `.env.*`, `*.pem`, and `*.key`, reporting exact redacted line numbers.
-- **Full `.gitignore` Path Matching (GUI, CLI & MCP) + Continuous Chunking (`--max-kb`)** with part continuity headers (`PARTE 02/05`).
+- **Text-Only Heuristic Token Estimator + Copy Context Button**: provides a transparent heuristic token estimate based on text size (ignoring binary images, without claiming exact model-tokenizer parity) and copies context straight to clipboard.
+- **Hardened Secret Scrubber**: redacts API keys, WordPress `define('DB_PASSWORD', ...)`, JSON passwords/tokens, database URLs (`postgres://...`), unquoted `PASSWORD=...`, `.env.*`, `*.pem`, and `*.key` without corrupting valid code (`os.environ.get(...)`), reporting exact redacted line numbers.
+- **Full `.gitignore` Support (relative paths, `!negation`, and MCP) + Continuous Chunking (`--max-kb`)** with part continuity headers (`PARTE 02/05`) and `// Arquivo: ... (continuação)` labels.
 - **Agent Skill (`SKILL.md`) & `pyproject.toml` Ready**: Compatible with Claude Code, Cursor, Codex, and Antigravity out of the box, and installable via `pip install .`.
 - **Ready-to-Run Binaries for Windows, Linux & macOS**: Built automatically via GitHub Actions on the [Releases](https://github.com/hadelrachid/update-project/releases) page — no Python installation required.
 - **Built for Large Repositories (WordPress, monorepos, thousands of files)**:
@@ -49,7 +49,7 @@ When auditing a real-world codebase across multiple AI models (ChatGPT, Claude, 
 - **Per-Project Preferences**: Remembers your last opened directory, global exception rules, and unchecked folders per project.
 - **Resilient Atomic Writes on Windows**: Writes to `.tmp` first and atomically replaces targets with progressive retries against transient antivirus/indexer locks (`WinError 32`).
 - **Built-in "AI Integration (MCP)" Tab**: Auto-detects your local path and lets you copy the ready-to-use MCP JSON config in one click.
-- **Clean, Tested Architecture**: Layered SOLID core with formal `typing.Protocol` contracts, immutable progress events, and **32 automated unit tests**.
+- **Clean, Tested Architecture**: Layered SOLID core with formal `typing.Protocol` contracts, immutable progress events, and **49 automated unit tests**.
 
 ---
 
@@ -83,11 +83,17 @@ python main.py
 
 ### 3. Command-Line Mode (CLI)
 ```bash
-# Full audit profile (keeps tests and documentation)
-python main.py "/path/to/your/project" --profile audit
+# Full audit profile respecting .gitignore (keeps tests and documentation)
+python main.py "/path/to/your/project" --profile audit --gitignore
 
-# Lean distribution profile
-python main.py "/path/to/your/project" --profile dist
+# Split large repositories into ~150 KB parts
+python main.py "/path/to/your/project" --profile audit --gitignore --max-kb 150
+
+# Lean distribution profile (optionally disabling secret redaction)
+python main.py "/path/to/your/project" --profile dist --gitignore --no-scrub
+
+# Run directly on the current working directory
+python main.py --cli --gitignore
 
 # Check version
 python main.py --version

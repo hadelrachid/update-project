@@ -1,6 +1,9 @@
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from core.tokens import estimate_tokens_from_bytes, format_token_count
+
+# Motivos que indicam perda real de escopo (tornam o contexto PARCIAL)
+_PARTIAL_REASONS = {"não selecionado", "fora do escopo", "limite", "filtrado"}
 
 
 def build_integrity_summary(
@@ -13,27 +16,42 @@ def build_integrity_summary(
 ) -> Dict[str, Any]:
     """
     Constrói um resumo estruturado de integridade e completude do contexto exportado.
-    Compartilhado de forma idêntica por GUI, CLI e servidor MCP.
+    Diferencia exclusões intencionais por regra de omissões reais (limite, seleção ou erro).
     """
-    has_omissions = len(omitted_items) > 0 or len(read_errors) > 0
-    completeness = "PARCIAL" if has_omissions else "COMPLETO"
-    estimated_tokens = estimate_tokens_from_bytes(content_bytes)
-    total_redacted_files = len(redacted_files)
+    partial_omissions = [(p, r) for p, r in omitted_items if r in _PARTIAL_REASONS]
+    rule_exclusions = [(p, r) for p, r in omitted_items if r not in _PARTIAL_REASONS]
+
+    if partial_omissions or read_errors:
+        completeness = "PARCIAL"
+    elif rule_exclusions:
+        completeness = "COMPLETO (com exclusões de regra)"
+    else:
+        completeness = "COMPLETO"
+
+    min_tokens = estimate_tokens_from_bytes(content_bytes)
+    max_tokens = max(1, content_bytes // 3) if content_bytes > 0 else 0
+    if content_bytes > 0:
+        tok_label = f"{format_token_count(min_tokens)} a {format_token_count(max_tokens)} (faixa heurística)"
+    else:
+        tok_label = "0 tokens"
 
     return {
         "completeness": completeness,
         "included_count": included_count,
         "omitted_count": len(omitted_items),
+        "partial_omission_count": len(partial_omissions),
+        "rule_exclusion_count": len(rule_exclusions),
         "omitted_items": [{"path": p, "reason": r} for p, r in omitted_items],
         "redacted_files": {p: lines for p, lines in redacted_files.items()},
-        "redacted_file_count": total_redacted_files,
+        "redacted_file_count": len(redacted_files),
         "encoding_warnings": [{"path": p, "encoding": enc} for p, enc in encoding_warnings],
         "read_errors": [{"path": p, "error": err} for p, err in read_errors],
         "tokenization": {
-            "method": "heuristic_bytes_div_4",
+            "method": "heuristic_bytes_div_4_to_3",
             "exact": False,
-            "estimated_tokens": estimated_tokens,
-            "label": f"{format_token_count(estimated_tokens)} (estimativa heurística)",
+            "estimated_tokens": min_tokens,
+            "estimated_tokens_max": max_tokens,
+            "label": tok_label,
         },
     }
 
@@ -44,7 +62,8 @@ def format_integrity_manifest(summary: Dict[str, Any], max_omitted_preview: int 
         "/* " + "-" * 76 + " */",
         "/* MANIFESTO DE INTEGRIDADE E COMPLETUDE DO CONTEXTO:",
         f"/* COMPLETUDE: {summary['completeness']}",
-        f"/* Incluídos: {summary['included_count']} | Fora do contexto: {summary['omitted_count']}",
+        f"/* Incluídos: {summary['included_count']} | Fora do contexto: {summary['omitted_count']} "
+        f"(regras: {summary['rule_exclusion_count']}, escopo/limite: {summary['partial_omission_count']})",
         f"/* Tokens: {summary['tokenization']['label']}",
     ]
 
