@@ -13,7 +13,13 @@ from core.report import ReportGenerator
 from core.compressor import Compressor
 from core.services import ExportProjectService
 
-def run_cli(target_dir: str, profile: str = "audit"):
+def run_cli(
+    target_dir: str,
+    profile: str = "audit",
+    respect_gitignore: bool = False,
+    scrub_secrets: bool = True,
+    max_kb: int = None,
+):
     root_path = os.path.abspath(target_dir)
     if not os.path.isdir(root_path):
         print(f"Erro: O diretório '{root_path}' não foi encontrado.")
@@ -28,7 +34,8 @@ def run_cli(target_dir: str, profile: str = "audit"):
     file_filter = create_file_filter(
         profile=profile,
         custom_ignore_patterns=[],
-        root_path=root_path
+        root_path=root_path,
+        respect_gitignore=respect_gitignore,
     )
 
     print("==> Escaneando arquivos do projeto...")
@@ -54,7 +61,15 @@ def run_cli(target_dir: str, profile: str = "audit"):
     def print_val(val: int):
         pass
 
-    result = service.execute(root_path, selected_paths, file_filter, print_text, print_val)
+    result = service.execute(
+        root_path,
+        selected_paths,
+        file_filter,
+        print_text,
+        print_val,
+        scrub_secrets=scrub_secrets,
+        max_kb=max_kb,
+    )
     print(f"==> {result.message}")
 
 def run_mcp():
@@ -116,6 +131,22 @@ def main():
         help="Perfil de exportação: 'audit' (completo com testes e docs para IA) ou 'dist' (distribuição enxuta)"
     )
     parser.add_argument(
+        "--gitignore",
+        action="store_true",
+        help="Respeita automaticamente os padrões definidos no .gitignore da raiz do projeto"
+    )
+    parser.add_argument(
+        "--no-scrub",
+        action="store_true",
+        help="Desativa o mascaramento automático de segredos/API keys no relatório"
+    )
+    parser.add_argument(
+        "--max-kb",
+        type=int,
+        default=None,
+        help="Divide o relatório em partes menores (_part1.txt, _part2.txt...) com limite aproximado em KB"
+    )
+    parser.add_argument(
         "-v", "--version",
         action="version",
         version=f"{__app_name__} {__version__}"
@@ -126,9 +157,21 @@ def main():
     if args.mcp:
         run_mcp()
     elif args.path:
-        run_cli(args.path, profile=args.profile)
+        run_cli(
+            args.path,
+            profile=args.profile,
+            respect_gitignore=args.gitignore,
+            scrub_secrets=not args.no_scrub,
+            max_kb=args.max_kb,
+        )
     elif args.cli:
-        run_cli(os.getcwd(), profile=args.profile)
+        run_cli(
+            os.getcwd(),
+            profile=args.profile,
+            respect_gitignore=args.gitignore,
+            scrub_secrets=not args.no_scrub,
+            max_kb=args.max_kb,
+        )
     else:
         run_gui(profile=args.profile)
 

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "update-project"
+version = "1.3.0"
+description = "Fast codebase context packer, clean archiver, and zero-dependency MCP server for AI code audits."
+readme = "README-en.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Hadel Rachid Daher Junior" }
+]
+keywords = ["ai", "code-audit", "llm", "mcp", "context-packer", "pyside6"]
+dependencies = [
+    "PySide6>=6.5.0"
+]
+
+[project.scripts]
+update-project = "main:main"
+
+[project.urls]
+Homepage = "https://github.com/hadelrachid/update-project"
+Repository = "https://github.com/hadelrachid/update-project"
+Issues = "https://github.com/hadelrachid/update-project/issues"
+
+[tool.setuptools]
+py-modules = ["main", "version"]
+packages = ["config", "core", "gui"]

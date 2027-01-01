@@ -3,16 +3,18 @@ from typing import List, Optional, Tuple
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QTreeView, QFileDialog, QMessageBox, QProgressBar,
-    QApplication, QStyle, QTabWidget, QComboBox
+    QApplication, QStyle, QTabWidget, QComboBox, QCheckBox
 )
 from PySide6.QtGui import QStandardItemModel, QStandardItem
 from PySide6.QtCore import Qt
 
 from core.models import FileNode, ExportResult
+from core.context_builder import ContextBuilder
 from core.scanner import Scanner
 from core.report import ReportGenerator
 from core.compressor import Compressor
 from core.services import ExportProjectService
+from core.tokens import format_size_and_tokens
 from gui.workers import ScanWorker, ProcessWorker
 from gui.ignore_rules_widget import IgnoreRulesWidget
 from gui.mcp_config_widget import McpConfigWidget
@@ -29,6 +31,7 @@ from config.preferences import (
 from core.filters import create_file_filter
 
 ROLE_IS_DIR = Qt.UserRole + 2
+ROLE_SIZE_BYTES = Qt.UserRole + 3
 
 class MainWindow(QMainWindow):
     def __init__(
@@ -112,6 +115,18 @@ class MainWindow(QMainWindow):
         profile_layout.addWidget(self.combo_profile, 1)
         layout.addLayout(profile_layout)
 
+        # Options Bar: .gitignore + Secret Scrubber
+        options_layout = QHBoxLayout()
+        self.chk_gitignore = QCheckBox("Respeitar .gitignore do projeto")
+        self.chk_gitignore.setChecked(True)
+        self.chk_gitignore.stateChanged.connect(self._on_profile_changed)
+        self.chk_scrub_secrets = QCheckBox("Mascarar segredos (API keys / tokens)")
+        self.chk_scrub_secrets.setChecked(True)
+        options_layout.addWidget(self.chk_gitignore)
+        options_layout.addWidget(self.chk_scrub_secrets)
+        options_layout.addStretch()
+        layout.addLayout(options_layout)
+
         # Tree View
         self.tree_view = QTreeView()
         self.tree_view.setModel(self.tree_model)
@@ -133,11 +148,20 @@ class MainWindow(QMainWindow):
         self.progress_bar.setFixedHeight(10)
         layout.addWidget(self.progress_bar)
 
-        # Bottom Bar: Ação Principal
+        # Bottom Bar: Ações Principais
+        bottom_layout = QHBoxLayout()
         self.btn_process = QPushButton("Gerar Contexto (.txt) e Compactar (.zip)")
         self.btn_process.clicked.connect(self.process_project)
         self.btn_process.setEnabled(False)
-        layout.addWidget(self.btn_process)
+
+        self.btn_copy_context = QPushButton("📋 Copiar Contexto")
+        self.btn_copy_context.setFixedWidth(180)
+        self.btn_copy_context.clicked.connect(self.copy_context_to_clipboard)
+        self.btn_copy_context.setEnabled(False)
+
+        bottom_layout.addWidget(self.btn_process, 1)
+        bottom_layout.addWidget(self.btn_copy_context)
+        layout.addLayout(bottom_layout)
 
     def _setup_tab_config(self):
         layout = QVBoxLayout(self.tab_config)
@@ -219,6 +243,7 @@ class MainWindow(QMainWindow):
             custom_ignore_patterns=ignore_patterns,
             root_path=self.root_path,
             disabled_default_patterns=disabled_defaults,
+            respect_gitignore=self.chk_gitignore.isChecked(),
         )
         scanner = Scanner(self.root_path, file_filter, is_test_file)
 
@@ -249,6 +274,7 @@ class MainWindow(QMainWindow):
         item.setData(node.path, Qt.UserRole)
         # Substitui verificação baseada em string por dado direto de tipo
         item.setData(node.is_dir, ROLE_IS_DIR)
+        item.setData(node.size_bytes, ROLE_SIZE_BYTES)
         item.setIcon(self.dir_icon if node.is_dir else self.file_icon)
         
         if parent_item is None:
@@ -284,6 +310,7 @@ class MainWindow(QMainWindow):
         
         self.btn_open.setEnabled(True)
         self.btn_process.setEnabled(True)
+        self.btn_copy_context.setEnabled(True)
 
     def _set_subtree_check_state(self, parent: QStandardItem, state: Qt.CheckState):
         for row in range(parent.rowCount()):
@@ -380,12 +407,13 @@ class MainWindow(QMainWindow):
         self._save_current_project_prefs(include_excluded=True)
 
     def _update_selected_counts(self):
-        """Sincroniza o contador da barra de status com os itens atualmente marcados na árvore."""
+        """Sincroniza o contador da barra de status (pastas, arquivos e estimativa de tokens)."""
         sel_dirs = 0
         sel_files = 0
+        sel_bytes = 0
         
         def count_checked(item: QStandardItem):
-            nonlocal sel_dirs, sel_files
+            nonlocal sel_dirs, sel_files, sel_bytes
             path = item.data(Qt.UserRole)
             is_dir = bool(item.data(ROLE_IS_DIR))
             if item.checkState() == Qt.Checked and path != self.root_path:
@@ -393,6 +421,7 @@ class MainWindow(QMainWindow):
                     sel_dirs += 1
                 else:
                     sel_files += 1
+                    sel_bytes += int(item.data(ROLE_SIZE_BYTES) or 0)
             for row in range(item.rowCount()):
                 count_checked(item.child(row))
                 
@@ -401,20 +430,64 @@ class MainWindow(QMainWindow):
             count_checked(root_item)
         total_files = getattr(self, '_last_total_files', sel_files)
         total_dirs = getattr(self, '_last_total_dirs', sel_dirs)
-        self.lbl_counts.setText(f"Pastas: {sel_dirs}/{total_dirs} | Arquivos: {sel_files}/{total_files}")
+        _, token_label = format_size_and_tokens(sel_bytes)
+        self.lbl_counts.setText(
+            f"Pastas: {sel_dirs}/{total_dirs} | Arquivos: {sel_files}/{total_files} | {token_label}"
+        )
 
-    def process_project(self):
-        selected_paths = []
-        
+    def _collect_selected_paths(self) -> List[str]:
+        selected_paths: List[str] = []
+
         def collect_checked(item: QStandardItem):
             if item.checkState() == Qt.Checked:
                 selected_paths.append(item.data(Qt.UserRole))
             for row in range(item.rowCount()):
                 collect_checked(item.child(row))
-                
+
         root_item = self.tree_model.item(0, 0)
         if root_item:
             collect_checked(root_item)
+        return selected_paths
+
+    def copy_context_to_clipboard(self):
+        """Gera o contexto em memória (sem criar .txt) e copia direto para a área de transferência."""
+        selected_paths = self._collect_selected_paths()
+        if not selected_paths:
+            QMessageBox.warning(self, "Aviso", "Nenhum arquivo ou pasta selecionado!")
+            return
+
+        file_filter = create_file_filter(
+            profile=self.get_current_profile(),
+            custom_ignore_patterns=self.get_ignore_patterns(),
+            root_path=self.root_path,
+            disabled_default_patterns=self.get_disabled_default_patterns(),
+            respect_gitignore=self.chk_gitignore.isChecked(),
+        )
+        builder = ContextBuilder()
+        result = builder.build_context(
+            self.root_path,
+            file_filter,
+            max_chars=0,
+            include_tree=True,
+            scrub_secrets=self.chk_scrub_secrets.isChecked(),
+            selected_paths_override=set(selected_paths),
+        )
+        clipboard = QApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(result["context"])
+
+        _, token_label = format_size_and_tokens(len(result["context"].encode("utf-8")))
+        secret_note = (
+            f" | 🛡️ {result['redacted_secrets']} segredo(s) mascarado(s)"
+            if result["redacted_secrets"] > 0
+            else ""
+        )
+        self.lbl_status.setText(
+            f"✅ Contexto copiado ({result['included_count']} arquivos | {token_label}{secret_note})"
+        )
+
+    def process_project(self):
+        selected_paths = self._collect_selected_paths()
 
         if not selected_paths:
             QMessageBox.warning(self, "Aviso", "Nenhum arquivo ou pasta selecionado!")
@@ -422,6 +495,7 @@ class MainWindow(QMainWindow):
 
         self.btn_open.setEnabled(False)
         self.btn_process.setEnabled(False)
+        self.btn_copy_context.setEnabled(False)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
 
@@ -434,12 +508,19 @@ class MainWindow(QMainWindow):
             custom_ignore_patterns=ignore_patterns,
             root_path=self.root_path,
             disabled_default_patterns=disabled_defaults,
+            respect_gitignore=self.chk_gitignore.isChecked(),
         )
         report_generator = ReportGenerator()
         compressor = Compressor()
         export_service = ExportProjectService(report_generator, compressor)
 
-        self.process_worker = ProcessWorker(export_service, self.root_path, set(selected_paths), file_filter)
+        self.process_worker = ProcessWorker(
+            export_service,
+            self.root_path,
+            set(selected_paths),
+            file_filter,
+            scrub_secrets=self.chk_scrub_secrets.isChecked(),
+        )
         self.process_worker.progress_text.connect(self.lbl_status.setText)
         self.process_worker.progress_value.connect(self.progress_bar.setValue)
         self.process_worker.process_completed.connect(self._on_process_finished)
@@ -449,6 +530,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(100)
         self.btn_open.setEnabled(True)
         self.btn_process.setEnabled(True)
+        self.btn_copy_context.setEnabled(True)
         self.lbl_status.setText("Pronto." if result.success else "Erro durante o processo.")
         
         if result.success:

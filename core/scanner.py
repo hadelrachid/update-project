@@ -61,7 +61,14 @@ class Scanner:
                 if self.file_filter.should_ignore_file(item, is_test):
                     continue
 
-            child_node = FileNode(item, full_path, is_dir)
+            size_bytes = 0
+            if not is_dir:
+                try:
+                    size_bytes = os.path.getsize(full_path)
+                except OSError:
+                    size_bytes = 0
+
+            child_node = FileNode(item, full_path, is_dir, size_bytes=size_bytes)
             node.add_child(child_node)
 
             if is_dir:

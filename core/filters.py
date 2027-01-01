@@ -3,6 +3,7 @@ import os
 from typing import Iterable, List, Set, Tuple, Optional, Union
 from config.settings import ALLOWED_EXTENSIONS, is_test_file
 from config.profiles import ExportProfile, get_profile
+from core.gitignore import load_gitignore_patterns
 
 class FileFilter:
     """Implementa o contrato FilePolicy para regras de exclusão e filtragem de arquivos."""
@@ -66,7 +67,8 @@ def create_file_filter(
     profile: Union[str, ExportProfile] = "audit",
     custom_ignore_patterns: Optional[List[str]] = None,
     root_path: str = "",
-    disabled_default_patterns: Optional[Iterable[str]] = None
+    disabled_default_patterns: Optional[Iterable[str]] = None,
+    respect_gitignore: bool = False
 ) -> FileFilter:
     """Fábrica centralizada para garantir paridade total entre CLI e GUI."""
     profile_obj = get_profile(profile)
@@ -77,6 +79,12 @@ def create_file_filter(
         disabled_lower = {str(p).strip().lower() for p in disabled_default_patterns if str(p).strip()}
         ignore_dirs = {d for d in ignore_dirs if d.lower() not in disabled_lower}
         ignore_files = {f for f in ignore_files if f.lower() not in disabled_lower}
+
+    combined_patterns = list(custom_ignore_patterns or [])
+    if respect_gitignore and root_path:
+        for pat in load_gitignore_patterns(root_path):
+            if pat not in combined_patterns:
+                combined_patterns.append(pat)
     
     if root_path:
         project_name = os.path.basename(os.path.normpath(root_path))
@@ -85,7 +93,7 @@ def create_file_filter(
         ignore_files.add("project.txt")
 
     return FileFilter(
-        ignore_patterns=custom_ignore_patterns or [],
+        ignore_patterns=combined_patterns,
         default_ignore_files=ignore_files,
         default_ignore_dirs=ignore_dirs,
         allowed_extensions=ALLOWED_EXTENSIONS,

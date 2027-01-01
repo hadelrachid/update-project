@@ -19,7 +19,9 @@ class ExportProjectService:
         file_filter: FilePolicy,
         progress_text_cb: Optional[Callable[[str], None]] = None,
         progress_val_cb: Optional[Callable[[int], None]] = None,
-        state_cb: Optional[ProgressSink] = None
+        state_cb: Optional[ProgressSink] = None,
+        scrub_secrets: bool = True,
+        max_kb: Optional[int] = None
     ) -> ExportResult:
         project_name = os.path.basename(os.path.normpath(root_path))
         
@@ -49,12 +51,18 @@ class ExportProjectService:
             emit_state(Phase.REPORT, count, total, percent, msg, f"[{percent:02d}% | Relatório {count}/{total}] {msg}")
 
         emit_state(Phase.REPORT, 0, 0, 0, "", "[00% | Preparando] Iniciando geração do relatório de contexto estruturado...")
+        gen_kwargs = {}
+        if max_kb is not None:
+            gen_kwargs["max_kb"] = max_kb
+        if scrub_secrets is not True:
+            gen_kwargs["scrub_secrets"] = scrub_secrets
         report_meta = self.report_generator.generate(
             root_path,
             selected_paths,
             file_filter,
             named_report_path,
-            report_progress
+            report_progress,
+            **gen_kwargs
         )
         
         # Mantém project.txt sincronizado de forma segura e atômica
@@ -88,12 +96,19 @@ class ExportProjectService:
         
         total_consolidated = report_meta.get("total_files", len(selected_paths)) if report_meta else len(selected_paths)
         read_errors = tuple(report_meta.get("read_errors", [])) if report_meta else ()
+        redacted_secrets = report_meta.get("redacted_secrets", 0) if report_meta else 0
+        chunk_files = report_meta.get("chunk_files", []) if report_meta else []
         profile_label = getattr(file_filter, 'profile', 'audit').upper()
         
         if zip_created:
             msg = f"Relatórios ({project_name}.txt e project.txt) e ZIP ({project_name}.zip) criados com sucesso! [Perfil: {profile_label} | {total_consolidated} arquivos consolidados]"
         else:
             msg = f"Relatórios ({project_name}.txt e project.txt) criados com sucesso! (ZIP não gerado: nenhum arquivo elegível) [Perfil: {profile_label} | {total_consolidated} arquivos]"
+
+        if redacted_secrets > 0:
+            msg += f" | 🛡️ {redacted_secrets} segredo(s) mascarado(s)"
+        if chunk_files:
+            msg += f" | 📄 Dividido em {len(chunk_files)} parte(s)"
             
         if warnings:
             msg += f" | {' | '.join(warnings)}"

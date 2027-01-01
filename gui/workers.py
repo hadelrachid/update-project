@@ -1,5 +1,5 @@
 from PySide6.QtCore import QThread, Signal
-from typing import Set, List
+from typing import Optional, Set, List
 from core.models import FileNode, ScanProgressEvent, ExportProgressEvent, ExportResult
 from core.contracts import FilePolicy
 
@@ -37,12 +37,22 @@ class ProcessWorker(QThread):
     export_state = Signal(ExportProgressEvent)
     process_completed = Signal(ExportResult)  # Evita sobrepor QThread.finished
 
-    def __init__(self, export_service, root_path: str, selected_paths: Set[str], file_filter: FilePolicy):
+    def __init__(
+        self,
+        export_service,
+        root_path: str,
+        selected_paths: Set[str],
+        file_filter: FilePolicy,
+        scrub_secrets: bool = True,
+        max_kb: Optional[int] = None,
+    ):
         super().__init__()
         self.export_service = export_service
         self.root_path = root_path
         self.selected_paths = set(selected_paths)
         self.file_filter = file_filter
+        self.scrub_secrets = scrub_secrets
+        self.max_kb = max_kb
 
     def run(self):
         try:
@@ -65,7 +75,9 @@ class ProcessWorker(QThread):
                 self.file_filter, 
                 progress_text_cb=text_cb, 
                 progress_val_cb=val_cb,
-                state_cb=state_cb
+                state_cb=state_cb,
+                scrub_secrets=self.scrub_secrets,
+                max_kb=self.max_kb,
             )
             self.process_completed.emit(result)
         except Exception as e:

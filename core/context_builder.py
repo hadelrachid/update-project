@@ -7,6 +7,7 @@ from config.settings import is_test_file
 from core.contracts import FilePolicy
 from core.models import FileNode
 from core.scanner import Scanner
+from core.security import SecretScrubber
 from core.tree_formatter import TreeFormatter
 from version import __app_name__, __version__
 
@@ -184,11 +185,17 @@ class ContextBuilder:
         subpaths: Optional[List[str]] = None,
         max_chars: int = 200_000,
         include_tree: bool = True,
+        scrub_secrets: bool = True,
+        selected_paths_override: Optional[Set[str]] = None,
     ) -> Dict[str, Any]:
         """Monta o contexto estruturado de auditoria em memória, com limite seguro de caracteres."""
-        real_root, selected_paths, _, _ = self.collect_paths(
-            root_path, file_filter, subpaths=subpaths
-        )
+        if selected_paths_override is not None:
+            real_root = self._validate_root(root_path)
+            selected_paths = set(selected_paths_override)
+        else:
+            real_root, selected_paths, _, _ = self.collect_paths(
+                root_path, file_filter, subpaths=subpaths
+            )
         files_to_read = sorted(p for p in selected_paths if file_filter.is_allowed_for_report(p))
         project_name = os.path.basename(os.path.normpath(real_root))
         profile_name = getattr(file_filter, "profile", "audit").upper()
@@ -219,6 +226,7 @@ class ContextBuilder:
         included_files: List[str] = []
         omitted_files: List[str] = []
         read_errors: List[Tuple[str, str]] = []
+        redacted_secrets = 0
         truncated = False
 
         for f_path in files_to_read:
@@ -226,6 +234,9 @@ class ContextBuilder:
             try:
                 with open(f_path, "r", encoding="utf-8", errors="ignore") as f_in:
                     content = f_in.read()
+                    if scrub_secrets:
+                        content, count = SecretScrubber.scrub(content)
+                        redacted_secrets += count
             except Exception as exc:
                 read_errors.append((rel_path, str(exc)))
                 content = f"// [Erro de leitura no arquivo: {exc}]"
@@ -265,5 +276,6 @@ class ContextBuilder:
             "omitted_files": omitted_files,
             "truncated": truncated,
             "read_errors": read_errors,
+            "redacted_secrets": redacted_secrets,
             "context": "".join(parts),
         }
