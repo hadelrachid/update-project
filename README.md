@@ -1,6 +1,8 @@
-# Update-Project 📦🔍
+<p align="center">
+  <img src="assets/banner.png" alt="Update-Project Banner" width="100%" />
+</p>
 
-<p align="left">
+<p align="center">
   <strong>🇧🇷 Português</strong> | <a href="README-en.md">🇺🇸 English</a>
 </p>
 
