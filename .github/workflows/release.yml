@@ -54,19 +54,19 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          pyinstaller -y --noconsole --icon=icon.ico --add-data "icon.ico;." --name "UpdateProject" main.py
+          pyinstaller -y --noconsole --noupx --icon=icon.ico --add-data "icon.ico;." --name "UpdateProject" --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtOpenGL --exclude-module PySide6.QtOpenGLWidgets --exclude-module PySide6.QtSql --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtTest --exclude-module PySide6.QtXml --exclude-module PySide6.QtDBus --exclude-module PySide6.QtPrintSupport --exclude-module tkinter --exclude-module unittest --exclude-module pydoc main.py
           Compress-Archive -Path "dist/UpdateProject" -DestinationPath "${{ matrix.artifact_name }}" -Force
 
       - name: Build executable (Linux)
         if: runner.os == 'Linux'
         run: |
-          pyinstaller -y --noconsole --add-data "icon.ico:." --name "UpdateProject" main.py
+          pyinstaller -y --noconsole --noupx --add-data "icon.ico:." --name "UpdateProject" --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtOpenGL --exclude-module PySide6.QtOpenGLWidgets --exclude-module PySide6.QtSql --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtTest --exclude-module PySide6.QtXml --exclude-module PySide6.QtDBus --exclude-module PySide6.QtPrintSupport --exclude-module tkinter --exclude-module unittest --exclude-module pydoc main.py
           tar -czf "${{ matrix.artifact_name }}" -C dist UpdateProject
 
       - name: Build executable (macOS)
         if: runner.os == 'macOS'
         run: |
-          pyinstaller -y --noconsole --windowed --add-data "icon.ico:." --name "UpdateProject" main.py
+          pyinstaller -y --noconsole --noupx --windowed --add-data "icon.ico:." --name "UpdateProject" --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtOpenGL --exclude-module PySide6.QtOpenGLWidgets --exclude-module PySide6.QtSql --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtTest --exclude-module PySide6.QtXml --exclude-module PySide6.QtDBus --exclude-module PySide6.QtPrintSupport --exclude-module tkinter --exclude-module unittest --exclude-module pydoc main.py
           ditto -c -k --sequesterRsrc --keepParent dist/UpdateProject.app "${{ matrix.artifact_name }}"
 
       - name: Upload build artifact

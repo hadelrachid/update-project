@@ -6,12 +6,6 @@ import argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from version import __version__, __app_name__
-from config.settings import ALLOWED_EXTENSIONS, is_test_file
-from core.filters import create_file_filter
-from core.scanner import Scanner
-from core.report import ReportGenerator
-from core.compressor import Compressor
-from core.services import ExportProjectService
 
 def run_cli(
     target_dir: str,
@@ -20,6 +14,12 @@ def run_cli(
     scrub_secrets: bool = True,
     max_kb: int = None,
 ):
+    from config.settings import is_test_file
+    from core.filters import create_file_filter
+    from core.scanner import Scanner
+    from core.report import ReportGenerator
+    from core.compressor import Compressor
+    from core.services import ExportProjectService
     root_path = os.path.abspath(target_dir)
     if not os.path.isdir(root_path):
         print(f"Erro: O diretório '{root_path}' não foi encontrado.")

@@ -226,6 +226,32 @@ class TestGuiPreferencesIntegration(unittest.TestCase):
         widget.close()
         widget_reloaded.close()
 
+    def test_main_window_lazy_loads_secondary_tabs_without_losing_rules(self):
+        save_global_rules(
+            [
+                {"pattern": "node_modules", "active": True},
+                {"pattern": ".git", "active": False},
+                {"pattern": "auditoria", "active": True},
+            ],
+            preferences_path=self.prefs_path,
+        )
+        win = MainWindow(preferences_path=self.prefs_path, auto_restore_last=False)
+        # Abas secundárias não devem ser instanciadas durante o boot inicial
+        self.assertIsNone(win._ignore_rules_widget)
+        self.assertIsNone(win._mcp_config_widget)
+
+        # Mesmo antes de abrir a aba 2, regras e padrões desativados devem funcionar
+        self.assertIn("auditoria", win.get_ignore_patterns())
+        self.assertIn(".git", win.get_disabled_default_patterns())
+        self.assertIsNone(win._ignore_rules_widget)
+
+        # Ao trocar para a aba 2 e aba 3, os widgets são criados sob demanda
+        win.tabs.setCurrentIndex(1)
+        self.assertIsNotNone(win._ignore_rules_widget)
+        win.tabs.setCurrentIndex(2)
+        self.assertIsNotNone(win._mcp_config_widget)
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

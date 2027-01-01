@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QApplication, QStyle, QTabWidget, QComboBox, QCheckBox
 )
 from PySide6.QtGui import QStandardItemModel, QStandardItem
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 
 from core.models import FileNode, ExportResult
 from core.context_builder import ContextBuilder
@@ -16,13 +16,13 @@ from core.compressor import Compressor
 from core.services import ExportProjectService
 from core.tokens import format_size_and_tokens
 from gui.workers import ScanWorker, ProcessWorker
-from gui.ignore_rules_widget import IgnoreRulesWidget
-from gui.mcp_config_widget import McpConfigWidget
 from version import __version__, __app_name__
 from config.settings import is_test_file
 from config.profiles import PROFILES, ProfileName
 from config.preferences import (
+    get_disabled_default_patterns as _compute_disabled_defaults,
     get_last_project_dir,
+    load_global_rules,
     load_project_prefs,
     normalize_rel_path,
     save_project_prefs,
@@ -57,13 +57,19 @@ class MainWindow(QMainWindow):
         self.tree_model.itemChanged.connect(self._on_item_changed)
         
         self.ignore_rows = []
+        self._ignore_rules_widget = None
+        self._mcp_config_widget = None
+        self._pending_ignore_dir = ""
 
         self._setup_ui()
 
         if auto_restore_last:
-            last_dir = get_last_project_dir(preferences_path=self.preferences_path)
-            if last_dir and os.path.isdir(last_dir):
-                self._load_project_directory(last_dir)
+            QTimer.singleShot(0, self._restore_last_project)
+
+    def _restore_last_project(self):
+        last_dir = get_last_project_dir(preferences_path=self.preferences_path)
+        if last_dir and os.path.isdir(last_dir):
+            self._load_project_directory(last_dir)
 
     def _setup_ui(self):
         central_widget = QWidget()
@@ -73,20 +79,57 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs)
 
-        # Tab 1: Compactador e Auditor
+        # Tab 1: Compactador e Auditor (carregada imediatamente)
         self.tab_packer = QWidget()
         self._setup_tab_packer()
         self.tabs.addTab(self.tab_packer, "Empacotador e Auditoria")
 
-        # Tab 2: Configurações / Exceções
+        # Tab 2: Configurações / Exceções (lazy-loaded ao abrir a aba)
         self.tab_config = QWidget()
-        self._setup_tab_config()
+        self._tab_config_layout = QVBoxLayout(self.tab_config)
         self.tabs.addTab(self.tab_config, "Regras de Exceção")
 
-        # Tab 3: Integração IA (MCP)
+        # Tab 3: Integração IA (MCP) (lazy-loaded ao abrir a aba)
         self.tab_mcp = QWidget()
-        self._setup_tab_mcp()
+        self._tab_mcp_layout = QVBoxLayout(self.tab_mcp)
         self.tabs.addTab(self.tab_mcp, "Integração IA (MCP)")
+
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+
+    def _on_tab_changed(self, index: int):
+        widget = self.tabs.widget(index)
+        if widget is self.tab_config:
+            self._ensure_tab_config_loaded()
+        elif widget is self.tab_mcp:
+            self._ensure_tab_mcp_loaded()
+
+    def _ensure_tab_config_loaded(self):
+        if self._ignore_rules_widget is None:
+            from gui.ignore_rules_widget import IgnoreRulesWidget
+
+            self._ignore_rules_widget = IgnoreRulesWidget(preferences_path=self.preferences_path)
+            self._ignore_rules_widget.rules_saved.connect(self._on_rules_saved)
+            self._tab_config_layout.addWidget(self._ignore_rules_widget)
+            if self._pending_ignore_dir:
+                self._ignore_rules_widget.set_directory(self._pending_ignore_dir)
+                self._pending_ignore_dir = ""
+        return self._ignore_rules_widget
+
+    def _ensure_tab_mcp_loaded(self):
+        if self._mcp_config_widget is None:
+            from gui.mcp_config_widget import McpConfigWidget
+
+            self._mcp_config_widget = McpConfigWidget()
+            self._tab_mcp_layout.addWidget(self._mcp_config_widget)
+        return self._mcp_config_widget
+
+    @property
+    def ignore_rules_widget(self):
+        return self._ensure_tab_config_loaded()
+
+    @property
+    def mcp_config_widget(self):
+        return self._ensure_tab_mcp_loaded()
 
     def _setup_tab_packer(self):
         layout = QVBoxLayout(self.tab_packer)
@@ -164,22 +207,17 @@ class MainWindow(QMainWindow):
         bottom_layout.addWidget(self.btn_copy_context)
         layout.addLayout(bottom_layout)
 
-    def _setup_tab_config(self):
-        layout = QVBoxLayout(self.tab_config)
-        self.ignore_rules_widget = IgnoreRulesWidget(preferences_path=self.preferences_path)
-        self.ignore_rules_widget.rules_saved.connect(self._on_rules_saved)
-        layout.addWidget(self.ignore_rules_widget)
-
-    def _setup_tab_mcp(self):
-        layout = QVBoxLayout(self.tab_mcp)
-        self.mcp_config_widget = McpConfigWidget()
-        layout.addWidget(self.mcp_config_widget)
-
     def get_ignore_patterns(self):
-        return self.ignore_rules_widget.get_ignore_patterns()
+        if self._ignore_rules_widget is not None:
+            return self._ignore_rules_widget.get_ignore_patterns()
+        rules = load_global_rules(preferences_path=self.preferences_path)
+        return [r["pattern"] for r in rules if r.get("active") and r.get("pattern")]
 
     def get_disabled_default_patterns(self):
-        return self.ignore_rules_widget.get_disabled_default_patterns()
+        if self._ignore_rules_widget is not None:
+            return self._ignore_rules_widget.get_disabled_default_patterns()
+        rules = load_global_rules(preferences_path=self.preferences_path)
+        return _compute_disabled_defaults(rules)
 
     def get_current_profile(self) -> str:
         return self.combo_profile.currentData() or "audit"
@@ -196,7 +234,10 @@ class MainWindow(QMainWindow):
     def _load_project_directory(self, directory: str):
         self.root_path = os.path.normpath(directory)
         self.lbl_path.setText(self.root_path)
-        self.ignore_rules_widget.set_directory(self.root_path)
+        if self._ignore_rules_widget is not None:
+            self._ignore_rules_widget.set_directory(self.root_path)
+        else:
+            self._pending_ignore_dir = self.root_path
 
         prefs = load_project_prefs(self.root_path, preferences_path=self.preferences_path)
         saved_profile = prefs.get("profile")

@@ -100,11 +100,10 @@ class IgnoreRulesWidget(QWidget):
         
         self.fs_model = CheckableFileSystemModel()
         self.fs_model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot | QDir.Hidden)
+        self._fs_attached = False
         
         self.tree_view = QTreeView()
         self.proxy_model = ExceptionFilterProxyModel()
-        self.proxy_model.setSourceModel(self.fs_model)
-        self.tree_view.setModel(self.proxy_model)
         self.tree_view.setColumnWidth(0, 300)
         top_layout.addWidget(self.tree_view)
         
@@ -164,6 +163,10 @@ class IgnoreRulesWidget(QWidget):
             self.set_directory(folder)
 
     def set_directory(self, folder):
+        if not self._fs_attached:
+            self.proxy_model.setSourceModel(self.fs_model)
+            self.tree_view.setModel(self.proxy_model)
+            self._fs_attached = True
         source_index = self.fs_model.setRootPath(folder)
         proxy_index = self.proxy_model.mapFromSource(source_index)
         self.tree_view.setRootIndex(proxy_index)
@@ -204,18 +207,21 @@ class IgnoreRulesWidget(QWidget):
 
     def load_rules(self):
         self._loading = True
-        for rw, txt, chk in self.ignore_rows:
-            rw.deleteLater()
-        self.ignore_rows.clear()
+        self.scroll_widget.setUpdatesEnabled(False)
+        try:
+            for rw, txt, chk in self.ignore_rows:
+                rw.deleteLater()
+            self.ignore_rows.clear()
 
-        rules_to_load = load_global_rules(preferences_path=self.preferences_path)
-        for rule in rules_to_load:
-            self.add_exception_row(rule["pattern"], rule["active"])
+            rules_to_load = load_global_rules(preferences_path=self.preferences_path)
+            for rule in rules_to_load:
+                self.add_exception_row(rule["pattern"], rule["active"])
 
-        if not rules_to_load:
-            self.add_exception_row("", True)
-
-        self._loading = False
+            if not rules_to_load:
+                self.add_exception_row("", True)
+        finally:
+            self.scroll_widget.setUpdatesEnabled(True)
+            self._loading = False
         self._update_proxy_filters()
 
     def _collect_rules(self):
