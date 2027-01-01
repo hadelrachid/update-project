@@ -1,64 +1,81 @@
 # Update-Project 📦🔍
 
+<p align="left">
+  <strong>🇧🇷 Português</strong> | <a href="README-en.md">🇺🇸 English</a>
+</p>
+
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
+[![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
 [![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
-Ferramenta desenvolvida para resolver uma dor real no dia a dia com desenvolvimento de software: **empacotar e documentar projetos inteiros de forma rápida, estruturada e limpa**, seja para revisão de código, auditorias de arquitetura com IAs ou geração de arquivos de distribuição.
+Uma ferramenta leve e direta ao ponto feita para resolver um problema real do dia a dia de quem desenvolve: **empacotar, mapear e documentar bases de código inteiras de forma rápida e limpa** — seja para revisões de código, auditorias com IAs ou geração de pacotes prontos para entrega.
 
-Disponível tanto como aplicativo desktop com interface gráfica moderna em modo escuro (PySide6) quanto como utilitário CLI para terminal e automações.
+Roda em **3 modos** usando o mesmo núcleo:
+- **Aplicativo Desktop (GUI)** em modo escuro (PySide6) com árvore interativa e seleção por caixas.
+- **Linha de Comando (CLI)** para terminal e automações.
+- **Servidor MCP (`--mcp`)** para conectar direto em agentes de IA (Antigravity, Claude Desktop, Cursor, VS Code / Kilo Code) **sem precisar de API Key** e **sem gerar arquivos `.txt` no disco**.
 
 ---
 
 ## 🎯 Por que criei o Update-Project?
 
-Quando precisamos analisar um projeto com ferramentas modernas de revisão ou modelos de IA (ChatGPT, Claude, DeepSeek, etc.), o fluxo tradicional de copiar e colar arquivos espalhados gera perda de contexto, análises incompletas e muita perda de tempo.
+Quando você precisa auditar um projeto maior com várias IAs (ChatGPT, Claude, Gemini, NVIDIA Nemotron) para pegar uma segunda opinião de arquitetura, copiar arquivos soltos gera perda de contexto e análises rasas.
 
 O **Update-Project** resolve isso de forma simples:
-1. **Gera um arquivo de contexto único e organizado (`{projeto}.txt`)**: Monta um sumário com a árvore completa de pastas e o código-fonte de cada arquivo demarcado com clareza.
-2. **Cria um pacote `.zip` limpo e otimizado**: Compacta apenas os arquivos que importam, ignorando lixo, caches e dependências pesadas (`node_modules`, `vendor`, `.git`, `.venv`, etc.).
+1. **Contexto único e legível (`{projeto}.txt` e `project.txt`)**: gera um cabeçalho com metadados, a árvore hierárquica completa e o código-fonte de cada arquivo claramente separado.
+2. **Pacote `.zip` limpo e rápido (`{projeto}.zip`)**: compacta apenas o que interessa, filtrando caches, dependências pesadas (`node_modules`, `vendor`, `.git`) e backups aninhados.
+3. **Leitura direta em memória via MCP (`--mcp`)**: permite que agentes locais inspecionem árvore, estatísticas e módulos sob demanda, sem poluir a pasta do projeto.
 
 ---
 
-## 🚀 Principais Melhorias Recentes (v1.2.0)
+## ✨ Principais Recursos (v1.2.0)
 
-- **Alta performance em projetos grandes (WordPress, monorepos e pastas com milhares de arquivos):**
-  - **Varredura fluida**: Árvore montada em bloco na memória com atualização suave a 30 FPS na interface, sem travar nem congelar a janela.
-  - **Compressão seletiva inteligente**: Arquivos de mídia que já possuem compressão própria (imagens, fontes, áudios) são gravados diretamente no ZIP sem desperdiçar processamento da CPU, acelerando a compactação em até 10x.
-- **Filtros e proteção contra loops de backup**: Ignora automaticamente arquivos de backup aninhados (`.zip`, `.rar`, `.wpress`, etc.) para evitar arquivos gigantes redundantes.
-- **Paridade rigorosa entre CLI e GUI**: Os mesmos filtros e regras funcionam com exata fidelidade no terminal ou na interface gráfica.
-- **Perfis de Exportação:**
-  - **`audit` (Padrão)**: Preserva testes, contratos e documentações técnicas para uma visão completa do projeto.
-  - **`dist`**: Modo enxuto para deploy e entrega, removendo testes e arquivos internos.
-- **Gravação atômica e segura**: Arquivos são gerados primeiro em temporários (`.tmp`) e substituídos de forma atômica no disco, evitando arquivos corrompidos se a operação for interrompida.
-- **Arquitetura modular e testada**: Código organizado em camadas com contratos formais (`Protocol`) e suíte com 16 testes automatizados.
+- **Executáveis prontos para Windows, Linux e macOS**: compilados automaticamente via GitHub Actions na aba [Releases](https://github.com/hadelrachid/update-project/releases) — sem precisar instalar Python.
+- **Performance em projetos grandes (WordPress, monorepos, milhares de arquivos)**:
+  - Árvore carregada em lote na memória com barra de status fluida a 30 FPS (sem congelar a janela).
+  - Compressão seletiva (`ZIP_STORED` para mídias/imagens/fontes já comprimidas e `ZIP_DEFLATED` para código-fonte), acelerando drasticamente a criação do ZIP.
+- **Proteção contra backups gigantes**: ignora automaticamente arquivos compactados aninhados (`.zip`, `.rar`, `.7z`, `.wpress`) e pastas de backup (`ai1wm-backups`, `backups`).
+- **Perfis de Exportação (`audit` vs `dist`)**:
+  - **`audit` (Padrão)**: preserva testes, contratos e documentação técnica para revisão completa.
+  - **`dist`**: pacote enxuto para entrega, removendo testes e arquivos internos.
+- **Preferências salvas por projeto**: lembra o último diretório aberto, suas regras de exceção globais e quais pastas você desmarcou em cada projeto.
+- **Escrita atômica resiliente no Windows**: grava em `.tmp` e substitui com retentativas progressivas contra bloqueios momentâneos de antivírus/indexador (`WinError 32`).
+- **Aba "Integração IA (MCP)" pronta na interface**: gera o JSON com o caminho exato do seu PC e copia com 1 clique.
+- **Arquitetura modular e testada**: camadas desacopladas com contratos formais (`typing.Protocol`), eventos imutáveis e **32 testes automatizados**.
 
 ---
 
-## 💻 Como Usar
+## 📥 Download (Sem Instalar Python)
 
-### 1. Pré-requisitos
-- Python 3.10+
-- Dependências instaladas:
+Se você só quer usar o programa direto, baixe o pacote pronto para o seu sistema operacional em:
+👉 **[GitHub Releases](https://github.com/hadelrachid/update-project/releases)**
+
+- **Windows**: `UpdateProject-windows-x64.zip`
+- **Linux**: `UpdateProject-linux-x64.tar.gz`
+- **macOS**: `UpdateProject-macos-arm64.zip`
+
+---
+
+## 💻 Rodando pelo Código-Fonte
+
+### 1. Instalação
 ```bash
 git clone https://github.com/hadelrachid/update-project.git
 cd update-project
 pip install -r requirements.txt
 ```
 
-### 2. Interface Gráfica (Modo Desktop)
-Basta iniciar o programa sem argumentos:
+### 2. Interface Gráfica (Desktop)
 ```bash
 python main.py
 ```
-- Clique em **Abrir Pasta do Projeto...** para selecionar seu diretório.
-- Escolha o perfil (**Auditoria** ou **Distribuição Enxuta**).
-- Se quiser, adicione ou remova regras personalizadas na aba **Regras de Exceção**.
-- Clique em **Gerar Contexto (.txt) e Compactar (.zip)**.
+- **Aba Empacotador e Auditoria**: abra a pasta do projeto, escolha o perfil (`audit` ou `dist`), marque/desmarque pastas na árvore e clique em **Gerar Contexto (.txt) e Compactar (.zip)**.
+- **Aba Regras de Exceção**: gerencie padrões globais salvos automaticamente.
+- **Aba Integração IA (MCP)**: copie o JSON de configuração MCP pronto em 1 clique.
 
-### 3. Linha de Comando (Modo CLI)
-Ideal para scripts, terminal e esteiras de automação:
+### 3. Linha de Comando (CLI)
 ```bash
 # Perfil completo com testes e documentação
 python main.py "C:\caminho\do\seu\projeto" --profile audit
@@ -70,37 +87,37 @@ python main.py "C:\caminho\do\seu\projeto" --profile dist
 python main.py --version
 ```
 
-### 4. Integração Direta com IAs (Modo Servidor MCP — Sem API Key e Sem `.txt`)
-O Update-Project inclui um servidor **MCP (Model Context Protocol)** via `stdio` sem dependências extras. Com ele, IAs compatíveis (**Antigravity, Claude Desktop, Cursor, VS Code / Kilo Code**) leem a árvore filtrada, métricas e código-fonte de qualquer módulo diretamente em memória, sem gerar arquivos `.txt` no disco:
+### 4. Servidor MCP (`--mcp` — Integração Direta com Agentes de IA)
+Sem dependências externas e sem precisar de API Key. Cole no `mcp_config.json` (Antigravity), `claude_desktop_config.json` (Claude Desktop) ou nas configurações MCP do Cursor / VS Code:
 
 ```json
 {
   "mcpServers": {
     "update-project": {
       "command": "python",
-      "args": ["D:/trabalhos/python/update-project/main.py", "--mcp"]
+      "args": ["C:/caminho/para/update-project/main.py", "--mcp"]
     }
   }
 }
 ```
+*(Se estiver usando o executável compilado, você pode apontar diretamente para `UpdateProject.exe` com `"args": ["--mcp"]` — o JSON exato já vem pronto na aba **Integração IA (MCP)** do app).*
 
-Ferramentas expostas automaticamente para a IA:
+**Ferramentas expostas pelo servidor MCP:**
 - `get_project_tree` — árvore hierárquica filtrada por perfil (`audit`/`dist`) e subpastas.
 - `get_project_stats` — contagem por extensão, tamanho total e maiores arquivos do projeto.
 - `list_project_files` — lista limpa de caminhos relativos.
-- `get_module_context` — contexto consolidado em memória por módulo (`subpaths`) com proteção de limite de caracteres.
+- `get_module_context` — contexto consolidado em memória por módulo (`subpaths`) com limite configurável de caracteres e listagem explícita de arquivos omitidos.
 
 ---
 
 ## 🧪 Testes Automatizados
 
-Para rodar a suíte de testes unitários:
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -t . -v
 ```
 
 ---
 
 ## 📄 Licença
 
-Distribuído sob a licença [MIT](LICENSE). Fique à vontade para usar, contribuir e adaptar para seus fluxos de trabalho.
+Distribuído sob a licença [MIT](LICENSE). Fique à vontade para usar, adaptar e contribuir.
