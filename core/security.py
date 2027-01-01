@@ -8,7 +8,6 @@ class SecretScrubber:
     ao enviar contexto consolidado para modelos de IA.
     """
 
-    # Padrões de alta confiança (chaves com prefixo conhecido ou blocos PEM)
     _PATTERNS: List[Tuple[re.Pattern, str]] = [
         # Blocos de chaves privadas PEM (RSA, EC, OPENSSH, etc.)
         (
@@ -31,29 +30,79 @@ class SecretScrubber:
             re.compile(r"(Bearer\s+)(eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,})"),
             r"\1[REDACTED_JWT]",
         ),
-        # Atribuições explícitas em arquivos de config/código (ex: API_KEY = "valor_longo")
+        # Senhas embutidas em URLs de banco/serviço (postgres://user:pass@host, mysql://, redis://, etc.)
         (
             re.compile(
-                r"""((?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|db[_-]?pass(?:word)?|client[_-]?secret)\s*[:=]\s*['"])([^'"\s]{12,})(['"])""",
+                r"((?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps)://[^:\s/@]+:)([^@\s/]+)(@)",
+                re.IGNORECASE,
+            ),
+            r"\1[REDACTED_URL_PASSWORD]\3",
+        ),
+        # WordPress / PHP define('DB_PASSWORD', '...') e chaves de autenticação WP
+        (
+            re.compile(
+                r"""(define\(\s*['"](?:DB_PASSWORD|AUTH_KEY|SECURE_AUTH_KEY|LOGGED_IN_KEY|NONCE_KEY|AUTH_SALT|SECURE_AUTH_SALT|LOGGED_IN_SALT|NONCE_SALT|[A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD))['"]\s*,\s*['"])([^'"]{4,})(['"]\s*\))""",
                 re.IGNORECASE,
             ),
             r"\1[REDACTED_SECRET]\3",
         ),
+        # JSON: "password": "...", "api_key": "...", "secret": "...", "token": "..."
+        (
+            re.compile(
+                r"""(["'](?:password|passwd|db_password|api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key)["']\s*:\s*["'])([^"'\s]{4,})(["'])""",
+                re.IGNORECASE,
+            ),
+            r"\1[REDACTED_SECRET]\3",
+        ),
+        # Atribuições com aspas (Python/PHP/JS/YAML): DB_PASSWORD = "..."
+        (
+            re.compile(
+                r"""((?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|db[_-]?pass(?:word)?|client[_-]?secret)\s*[:=]\s*['"])([^'"\s]{6,})(['"])""",
+                re.IGNORECASE,
+            ),
+            r"\1[REDACTED_SECRET]\3",
+        ),
+        # Atribuições sem aspas (.env / shell / ini): DB_PASSWORD=minhasenha
+        (
+            re.compile(
+                r"""(^|\n)([ \t]*(?:export\s+)?(?:DB_PASS(?:WORD)?|API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY)[ \t]*=[ \t]*)([^\s#'"\r\n]{4,})""",
+                re.IGNORECASE,
+            ),
+            r"\1\2[REDACTED_SECRET]",
+        ),
     ]
 
     @classmethod
-    def scrub(cls, text: str) -> Tuple[str, int]:
+    def scrub_with_details(cls, text: str) -> Tuple[str, int, List[int]]:
         """
-        Substitui credenciais detectadas por marcadores seguros.
-        Retorna (texto_sanitizado, total_de_segredos_mascarados).
+        Substitui credenciais detectadas por marcadores seguros e rastreia as linhas afetadas.
+        Retorna (texto_sanitizado, total_redactions, linhas_afetadas_1_indexed).
         """
         if not text:
-            return text, 0
+            return text, 0, []
 
         total_redactions = 0
+        affected_lines = set()
         sanitized = text
+
         for pattern, replacement in cls._PATTERNS:
+            matches = list(pattern.finditer(sanitized))
+            if not matches:
+                continue
+            for m in matches:
+                # Calcula número da linha (1-indexed) do início do match no texto atual
+                start_line = sanitized.count("\n", 0, m.start()) + 1
+                # Se o grupo 1 começa com '\n' (padrão sem aspas), ajusta +1 linha
+                if m.group(0).startswith("\n"):
+                    start_line += 1
+                affected_lines.add(start_line)
             sanitized, count = pattern.subn(replacement, sanitized)
             total_redactions += count
 
-        return sanitized, total_redactions
+        return sanitized, total_redactions, sorted(affected_lines)
+
+    @classmethod
+    def scrub(cls, text: str) -> Tuple[str, int]:
+        """Compatibilidade: retorna (texto_sanitizado, total_de_segredos_mascarados)."""
+        sanitized, count, _ = cls.scrub_with_details(text)
+        return sanitized, count

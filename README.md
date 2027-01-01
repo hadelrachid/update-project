@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.3.0)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -30,11 +30,13 @@ O **Update-Project** resolve isso de forma simples:
 
 ---
 
-## ✨ Principais Recursos (v1.3.0)
+## ✨ Principais Recursos (v1.4.0)
 
-- **Contador de tokens em tempo real + Copiar Contexto (`Ctrl+C`)**: veja na hora quantos tokens os arquivos marcados consomem (com compatibilidade para ChatGPT, Claude e Gemini) e copie o contexto direto na memória sem criar `.txt`.
-- **Escudo anti-vazamento de segredos (*Secret Scrubber*)**: detecta e mascara automaticamente API keys (`sk-...`, `nvapi-...`, `ghp_...`, `AKIA...`, `AIza...`), tokens JWT e chaves privadas antes de exportar.
-- **Suporte nativo a `.gitignore` + divisão em lotes (`--max-kb`)**: respeite o `.gitignore` do projeto em 1 clique e divida projetos gigantes em `_part1.txt`, `_part2.txt`...
+- **Manifesto de Integridade e Completude (GUI, CLI e MCP)**: informa explicitamente `COMPLETUDE: COMPLETO | PARCIAL`, arquivos omitidos com motivo (`binário`, `minificado`, `limite`), linhas alteradas pelo mascaramento de segredos e fallbacks de codificação (`cp1252`/`latin-1`).
+- **Detecção universal de código por conteúdo**: inclui `Dockerfile`, `Makefile`, `.go`, `.java`, `.toml`, `.scss`, `.MD` e qualquer arquivo textual automaticamente — sem lista fixa de extensões.
+- **Contador de tokens em tempo real (apenas texto) + Copiar Contexto (`Ctrl+C`)**: calcula estimativa heurística ignorando binários/imagens e copia o contexto direto na memória sem criar `.txt`.
+- **Escudo anti-vazamento de segredos (*Secret Scrubber*)**: mascara API keys, `define('DB_PASSWORD', ...)` (WordPress), JSON `"password"`, URLs de banco (`postgres://...`), `.env.*`, `*.pem` e `*.key`, informando exatamente quais linhas foram alteradas.
+- **Suporte nativo a `.gitignore` (inclusive caminhos relativos e no MCP) + divisão em lotes (`--max-kb`)** com cabeçalhos de continuidade (`PARTE 02/05`).
 - **Pronto para Agent Skills (`SKILL.md`) e `pip install`**: compatível com Claude Code, Cursor, Codex, Antigravity e instalável via `pyproject.toml`.
 - **Executáveis prontos para Windows, Linux e macOS**: compilados automaticamente via GitHub Actions na aba [Releases](https://github.com/hadelrachid/update-project/releases) — sem precisar instalar Python.
 - **Performance em projetos grandes (WordPress, monorepos, milhares de arquivos)**:

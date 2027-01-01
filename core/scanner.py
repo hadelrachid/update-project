@@ -51,24 +51,38 @@ class Scanner:
 
         for item in items:
             full_path = os.path.join(node.path, item)
+            rel_path = os.path.relpath(full_path, self.root_path).replace("\\", "/")
             is_dir = os.path.isdir(full_path)
             
             if is_dir:
-                if self.file_filter.should_ignore_dir(item):
+                try:
+                    ignored = self.file_filter.should_ignore_dir(item, rel_path=rel_path)
+                except TypeError:
+                    ignored = self.file_filter.should_ignore_dir(item)
+                if ignored:
                     continue
             else:
                 is_test = self.is_test_file_fn(item) if self.is_test_file_fn else None
-                if self.file_filter.should_ignore_file(item, is_test):
+                try:
+                    ignored = self.file_filter.should_ignore_file(item, is_test, rel_path=rel_path)
+                except TypeError:
+                    ignored = self.file_filter.should_ignore_file(item, is_test)
+                if ignored:
                     continue
 
             size_bytes = 0
+            is_reportable = False
             if not is_dir:
                 try:
                     size_bytes = os.path.getsize(full_path)
                 except OSError:
                     size_bytes = 0
+                try:
+                    is_reportable = self.file_filter.is_allowed_for_report(full_path, rel_path=rel_path)
+                except TypeError:
+                    is_reportable = self.file_filter.is_allowed_for_report(full_path)
 
-            child_node = FileNode(item, full_path, is_dir, size_bytes=size_bytes)
+            child_node = FileNode(item, full_path, is_dir, size_bytes=size_bytes, is_reportable=is_reportable)
             node.add_child(child_node)
 
             if is_dir:

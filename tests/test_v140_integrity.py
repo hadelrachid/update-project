@@ -1,0 +1,148 @@
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+from core.context_builder import ContextBuilder
+from core.filters import create_file_filter
+from core.mcp_server import McpServer
+from core.report import ReportGenerator
+from core.security import SecretScrubber
+
+
+class TestV140AuditIntegrity(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.mkdtemp(prefix="test_v140_")
+
+    def tearDown(self):
+        shutil.rmtree(self.test_dir, ignore_errors=True)
+
+    def test_text_detection_includes_dockerfile_go_toml_uppercase_md_and_excludes_binary(self):
+        # Arquivos que antes sumiam por causa da lista fixa ALLOWED_EXTENSIONS
+        files = {
+            "Dockerfile": "FROM python:3.12-slim\nRUN pip install -r requirements.txt\n",
+            "main.go": "package main\nfunc main() {}\n",
+            "pyproject.toml": "[project]\nname = 'demo'\n",
+            "README.MD": "# Uppercase Markdown\n",
+            "style.scss": "$color: #333;\n",
+            "app.min.js": "console.log(1);",
+        }
+        for name, content in files.items():
+            with open(os.path.join(self.test_dir, name), "w", encoding="utf-8") as f:
+                f.write(content)
+
+        # Binário real com bytes nulos
+        bin_path = os.path.join(self.test_dir, "logo.png")
+        with open(bin_path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        builder = ContextBuilder()
+        result = builder.build_context(self.test_dir, file_filter)
+
+        ctx = result["context"]
+        self.assertIn("Dockerfile", ctx)
+        self.assertIn("package main", ctx)
+        self.assertIn("pyproject.toml", ctx)
+        self.assertIn("Uppercase Markdown", ctx)
+        self.assertIn("$color: #333;", ctx)
+
+        # Binário e minificado devem aparecer registrados como omitidos com motivo no manifesto
+        omitted_map = {item["path"]: item["reason"] for item in result["integrity"]["omitted_items"]}
+        self.assertEqual(omitted_map.get("logo.png"), "binário")
+        self.assertEqual(omitted_map.get("app.min.js"), "minificado")
+        self.assertEqual(result["integrity"]["completeness"], "PARCIAL")
+        self.assertIn("COMPLETUDE: PARCIAL", ctx)
+
+    def test_secret_scrubber_covers_wordpress_json_unquoted_and_db_urls_with_line_numbers(self):
+        sample = (
+            "line 1 ok\n"
+            "define('DB_PASSWORD', 'wp_super_secret');\n"
+            "DB_PASSWORD=unquoted_pass_123\n"
+            '{"password": "json_secret_value"}\n'
+            "DATABASE_URL = 'postgres://admin:pg_pass_999@db.local:5432/app'\n"
+        )
+        sanitized, count, lines = SecretScrubber.scrub_with_details(sample)
+        self.assertEqual(count, 4)
+        self.assertEqual(lines, [2, 3, 4, 5])
+        self.assertNotIn("wp_super_secret", sanitized)
+        self.assertNotIn("unquoted_pass_123", sanitized)
+        self.assertNotIn("json_secret_value", sanitized)
+        self.assertNotIn("pg_pass_999", sanitized)
+
+    def test_default_filter_blocks_env_production_pem_and_old_chunks(self):
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        project_name = os.path.basename(os.path.normpath(self.test_dir))
+
+        self.assertTrue(file_filter.should_ignore_file(".env.production"))
+        self.assertTrue(file_filter.should_ignore_file("server.pem"))
+        self.assertTrue(file_filter.should_ignore_file("private.key"))
+        self.assertTrue(file_filter.should_ignore_file(f"{project_name}_part1.txt"))
+
+    def test_gitignore_relative_path_rules_work_in_filter_and_mcp(self):
+        os.makedirs(os.path.join(self.test_dir, "src"), exist_ok=True)
+        with open(os.path.join(self.test_dir, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("src/secret.py\n")
+        with open(os.path.join(self.test_dir, "src", "secret.py"), "w", encoding="utf-8") as f:
+            f.write("SECRET = 123\n")
+        with open(os.path.join(self.test_dir, "src", "public.py"), "w", encoding="utf-8") as f:
+            f.write("PUBLIC = 456\n")
+
+        server = McpServer()
+        resp = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": "get_module_context", "arguments": {"path": self.test_dir}},
+            }
+        )
+        self.assertFalse(resp["result"]["isError"])
+        text = resp["result"]["content"][0]["text"]
+        self.assertIn("PUBLIC = 456", text)
+        self.assertNotIn("SECRET = 123", text)
+
+        # Segundo bloco de conteúdo traz o manifesto JSON estruturado para agentes MCP
+        manifest_text = resp["result"]["content"][1]["text"]
+        self.assertTrue(manifest_text.startswith("INTEGRITY_MANIFEST_JSON:"))
+        manifest_json = json.loads(manifest_text.split("\n", 1)[1])
+        self.assertEqual(manifest_json["completeness"], "COMPLETO")
+
+    def test_latin1_fallback_preserves_accents_and_reports_warning(self):
+        latin_file = os.path.join(self.test_dir, "legado.php")
+        with open(latin_file, "wb") as f:
+            f.write("<?php // ação e coração\n".encode("cp1252"))
+
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        out_txt = os.path.join(self.test_dir, "out.txt")
+        meta = ReportGenerator().generate(self.test_dir, {latin_file}, file_filter, out_txt)
+
+        with open(out_txt, "r", encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("ação e coração", content)
+        self.assertIn("Avisos de codificação: legado.php (fallback cp1252)", content)
+        self.assertEqual(len(meta["encoding_warnings"]), 1)
+
+    def test_oversized_single_file_is_split_respecting_max_kb_with_continuity(self):
+        big_file = os.path.join(self.test_dir, "big.py")
+        with open(big_file, "w", encoding="utf-8") as f:
+            for i in range(400):
+                f.write(f"print('linha de teste numero {i:04d} para chunking')\n")
+
+        file_filter = create_file_filter(profile="audit", root_path=self.test_dir)
+        out_txt = os.path.join(self.test_dir, "out.txt")
+        meta = ReportGenerator().generate(self.test_dir, {big_file}, file_filter, out_txt, max_kb=4)
+
+        self.assertGreaterEqual(len(meta["chunk_files"]), 3)
+        for chunk_path in meta["chunk_files"]:
+            self.assertLessEqual(os.path.getsize(chunk_path), 4 * 1024 + 256)
+
+        with open(meta["chunk_files"][1], "r", encoding="utf-8") as f:
+            part2 = f.read()
+        self.assertIn("PARTE: 02/", part2)
+        self.assertIn("ANTERIOR: 01", part2)
+
+
+if __name__ == "__main__":
+    unittest.main()

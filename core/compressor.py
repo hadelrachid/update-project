@@ -29,15 +29,31 @@ class Compressor:
         files_to_zip = []
         prep_count = 0
         for root, dirs, files in os.walk(root_path):
-            dirs[:] = [d for d in dirs if not file_filter.should_ignore_dir(d)]
+            rel_root_dir = os.path.relpath(root, root_path).replace("\\", "/")
+            kept_dirs = []
+            for d in dirs:
+                d_rel = d if rel_root_dir == "." else f"{rel_root_dir}/{d}"
+                try:
+                    ignored_d = file_filter.should_ignore_dir(d, rel_path=d_rel)
+                except TypeError:
+                    ignored_d = file_filter.should_ignore_dir(d)
+                if not ignored_d:
+                    kept_dirs.append(d)
+            dirs[:] = kept_dirs
+
             for file in files:
                 file_path = os.path.join(root, file)
+                f_rel = file if rel_root_dir == "." else f"{rel_root_dir}/{file}"
                 prep_count += 1
                 
                 if progress_callback and (prep_count == 1 or prep_count % 50 == 0):
                     progress_callback(0, 0, f"Preparando ZIP ({prep_count} verificados): {file}")
                 
-                if file_filter.should_ignore_file(file):
+                try:
+                    ignored_f = file_filter.should_ignore_file(file, rel_path=f_rel)
+                except TypeError:
+                    ignored_f = file_filter.should_ignore_file(file)
+                if ignored_f:
                     continue
                 
                 if file_path in selected_paths:

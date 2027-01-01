@@ -58,10 +58,10 @@ class TestV130Features(unittest.TestCase):
         tok_small, lbl_small = format_size_and_tokens(10_000)
         self.assertEqual(tok_small, 2500)
         self.assertIn("2.5k tokens", lbl_small)
-        self.assertIn("todas as IAs", lbl_small)
+        self.assertIn("est. texto", lbl_small)
 
         _, lbl_mid = format_size_and_tokens(200_000)
-        self.assertIn("ChatGPT / Claude / Gemini", lbl_mid)
+        self.assertIn("50.0k tokens", lbl_mid)
 
     def test_report_generator_scrubs_secrets_and_splits_chunks(self):
         f1 = os.path.join(self.test_dir, "a.py")

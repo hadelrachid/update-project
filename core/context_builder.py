@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from config.settings import is_test_file
 from core.contracts import FilePolicy
+from core.fs_utils import read_text_resilient
+from core.manifest import build_integrity_summary, format_integrity_manifest
 from core.models import FileNode
 from core.scanner import Scanner
 from core.security import SecretScrubber
@@ -15,7 +17,7 @@ from version import __app_name__, __version__
 class ContextBuilder:
     """
     Construtor em memória de árvore, estatísticas e contexto consolidado de projetos.
-    Reutilizado por integrações (como o servidor MCP) sem necessidade de gravar arquivos .txt no disco.
+    Reutilizado por integrações (Clipboard e servidor MCP) sem necessidade de gravar .txt no disco.
     """
 
     def _validate_root(self, root_path: str) -> str:
@@ -122,11 +124,17 @@ class ContextBuilder:
 
         rel_files: List[str] = []
         for path in sorted(selected_paths):
-            if only_reportable and not file_filter.is_allowed_for_report(path):
-                continue
+            rel = os.path.relpath(path, real_root).replace("\\", "/")
+            if only_reportable:
+                try:
+                    allowed = file_filter.is_allowed_for_report(path, rel_path=rel)
+                except TypeError:
+                    allowed = file_filter.is_allowed_for_report(path)
+                if not allowed:
+                    continue
             if norm_exts and not path.lower().endswith(norm_exts):
                 continue
-            rel_files.append(os.path.relpath(path, real_root).replace("\\", "/"))
+            rel_files.append(rel)
 
         return {
             "project": os.path.basename(os.path.normpath(real_root)),
@@ -188,7 +196,7 @@ class ContextBuilder:
         scrub_secrets: bool = True,
         selected_paths_override: Optional[Set[str]] = None,
     ) -> Dict[str, Any]:
-        """Monta o contexto estruturado de auditoria em memória, com limite seguro de caracteres."""
+        """Monta o contexto estruturado de auditoria em memória, com manifesto de integridade completo."""
         if selected_paths_override is not None:
             real_root = self._validate_root(root_path)
             selected_paths = set(selected_paths_override)
@@ -196,47 +204,60 @@ class ContextBuilder:
             real_root, selected_paths, _, _ = self.collect_paths(
                 root_path, file_filter, subpaths=subpaths
             )
-        files_to_read = sorted(p for p in selected_paths if file_filter.is_allowed_for_report(p))
+
+        files_to_read: List[str] = []
+        omitted_items: List[Tuple[str, str]] = []
+        for p in sorted(selected_paths):
+            if os.path.isdir(p):
+                continue
+            rel = os.path.relpath(p, real_root).replace("\\", "/")
+            if hasattr(file_filter, "evaluate_for_report"):
+                allowed, reason = file_filter.evaluate_for_report(p, rel_path=rel)
+            else:
+                allowed = file_filter.is_allowed_for_report(p)
+                reason = None if allowed else "filtrado"
+            if allowed:
+                files_to_read.append(p)
+            else:
+                omitted_items.append((rel, reason or "filtrado"))
+
         project_name = os.path.basename(os.path.normpath(real_root))
         profile_name = getattr(file_filter, "profile", "audit").upper()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        parts: List[str] = []
-        parts.append(
-            "/* " + "=" * 76 + " */\n"
-            f"/* PROJETO: {project_name}\n"
-            f"/* DATA DE GERAÇÃO: {now_str}\n"
-            f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
-            f"/* ESCOPO: {', '.join(subpaths) if subpaths else 'PROJETO COMPLETO'}\n"
-            f"/* TOTAL DE ARQUIVOS ELEGÍVEIS: {len(files_to_read)}\n"
-            f"/* FERRAMENTA: {__app_name__} v{__version__} (MCP In-Memory Context)\n"
-            "/* " + "=" * 76 + " */\n\n"
-        )
-
+        tree_section = ""
         if include_tree:
-            tree_str = TreeFormatter.get_tree_string(real_root, set(files_to_read))
-            parts.append(
+            # Árvore mostra todos os caminhos selecionados (inclusive binários) para visão fiel do escopo
+            tree_str = TreeFormatter.get_tree_string(real_root, selected_paths)
+            tree_section = (
                 "/* " + "-" * 76 + " */\n"
                 "/* ESTRUTURA DO ESCOPO\n"
                 "/* " + "-" * 76 + " */\n\n"
                 f"{tree_str}\n\n"
             )
 
-        current_len = sum(len(p) for p in parts)
+        base_overhead = 700 + len(tree_section)
+        current_len = base_overhead
         included_files: List[str] = []
-        omitted_files: List[str] = []
+        omitted_by_limit: List[str] = []
         read_errors: List[Tuple[str, str]] = []
+        encoding_warnings: List[Tuple[str, str]] = []
+        redacted_files: Dict[str, List[int]] = {}
         redacted_secrets = 0
         truncated = False
+        file_blocks: List[str] = []
 
         for f_path in files_to_read:
             rel_path = os.path.relpath(f_path, real_root).replace("\\", "/")
             try:
-                with open(f_path, "r", encoding="utf-8", errors="ignore") as f_in:
-                    content = f_in.read()
-                    if scrub_secrets:
-                        content, count = SecretScrubber.scrub(content)
+                content, enc_fallback = read_text_resilient(f_path)
+                if enc_fallback:
+                    encoding_warnings.append((rel_path, enc_fallback))
+                if scrub_secrets:
+                    content, count, lines = SecretScrubber.scrub_with_details(content)
+                    if count > 0:
                         redacted_secrets += count
+                        redacted_files[rel_path] = lines
             except Exception as exc:
                 read_errors.append((rel_path, str(exc)))
                 content = f"// [Erro de leitura no arquivo: {exc}]"
@@ -250,19 +271,45 @@ class ContextBuilder:
 
             if max_chars and max_chars > 0 and (current_len + len(block) > max_chars):
                 truncated = True
-                omitted_files.append(rel_path)
+                omitted_by_limit.append(rel_path)
+                omitted_items.append((rel_path, "limite"))
                 continue
 
-            parts.append(block)
+            file_blocks.append(block)
             current_len += len(block)
             included_files.append(rel_path)
 
+        body_text = "".join(file_blocks)
+        integrity_summary = build_integrity_summary(
+            included_count=len(included_files),
+            omitted_items=omitted_items,
+            redacted_files=redacted_files,
+            encoding_warnings=encoding_warnings,
+            read_errors=read_errors,
+            content_bytes=len((tree_section + body_text).encode("utf-8")),
+        )
+        integrity_block = format_integrity_manifest(integrity_summary)
+
+        parts: List[str] = [
+            "/* " + "=" * 76 + " */\n"
+            f"/* PROJETO: {project_name}\n"
+            f"/* DATA DE GERAÇÃO: {now_str}\n"
+            f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
+            f"/* ESCOPO: {', '.join(subpaths) if subpaths else 'PROJETO COMPLETO'}\n"
+            f"/* TOTAL DE ARQUIVOS INCLUÍDOS: {len(included_files)}\n"
+            f"/* FERRAMENTA: {__app_name__} v{__version__} (In-Memory Context)\n"
+            "/* " + "=" * 76 + " */\n\n",
+            integrity_block + "\n",
+            tree_section,
+            body_text,
+        ]
+
         if truncated:
-            omitted_preview = "\n".join(f"  - {p}" for p in omitted_files)
+            omitted_preview = "\n".join(f"  - {p}" for p in omitted_by_limit)
             parts.append(
                 "\n/* " + "!" * 76 + " */\n"
                 f"/* LIMITE DE CARACTERES ATINGIDO ({max_chars} chars).\n"
-                f"/* Incluídos: {len(included_files)} | Omitidos: {len(omitted_files)}\n"
+                f"/* Incluídos: {len(included_files)} | Omitidos por limite: {len(omitted_by_limit)}\n"
                 "/* Para ler os arquivos omitidos, chame get_module_context especificando subpaths:\n"
                 f"{omitted_preview}\n"
                 "/* " + "!" * 76 + " */\n"
@@ -272,10 +319,14 @@ class ContextBuilder:
             "project": project_name,
             "profile": profile_name,
             "included_count": len(included_files),
-            "omitted_count": len(omitted_files),
-            "omitted_files": omitted_files,
+            "omitted_count": len(omitted_items),
+            "omitted_files": [p for p, _ in omitted_items],
+            "omitted_by_limit": omitted_by_limit,
             "truncated": truncated,
             "read_errors": read_errors,
+            "encoding_warnings": encoding_warnings,
             "redacted_secrets": redacted_secrets,
+            "redacted_files": redacted_files,
+            "integrity": integrity_summary,
             "context": "".join(parts),
         }

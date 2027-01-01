@@ -32,6 +32,7 @@ from core.filters import create_file_filter
 
 ROLE_IS_DIR = Qt.UserRole + 2
 ROLE_SIZE_BYTES = Qt.UserRole + 3
+ROLE_IS_REPORTABLE = Qt.UserRole + 4
 
 class MainWindow(QMainWindow):
     def __init__(
@@ -275,6 +276,7 @@ class MainWindow(QMainWindow):
         # Substitui verificação baseada em string por dado direto de tipo
         item.setData(node.is_dir, ROLE_IS_DIR)
         item.setData(node.size_bytes, ROLE_SIZE_BYTES)
+        item.setData(node.is_reportable, ROLE_IS_REPORTABLE)
         item.setIcon(self.dir_icon if node.is_dir else self.file_icon)
         
         if parent_item is None:
@@ -421,7 +423,9 @@ class MainWindow(QMainWindow):
                     sel_dirs += 1
                 else:
                     sel_files += 1
-                    sel_bytes += int(item.data(ROLE_SIZE_BYTES) or 0)
+                    # Soma bytes apenas de arquivos de texto elegíveis (binários/imagens não viram tokens)
+                    if bool(item.data(ROLE_IS_REPORTABLE)):
+                        sel_bytes += int(item.data(ROLE_SIZE_BYTES) or 0)
             for row in range(item.rowCount()):
                 count_checked(item.child(row))
                 

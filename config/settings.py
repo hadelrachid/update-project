@@ -23,9 +23,10 @@ DIST_EXTRA_IGNORE_DIRS = [
 # Compatibilidade retroativa
 DEFAULT_IGNORE_DIRS = COMMON_IGNORE_DIRS + DIST_EXTRA_IGNORE_DIRS
 
-# Arquivos e padrões de arquivo ignorados por padrão (inclui arquivos compactados para evitar recursão/travamento)
+# Arquivos e padrões de arquivo ignorados por padrão (inclui arquivos compactados e segredos)
 COMMON_IGNORE_FILES = [
-    'project.txt', '.env', 'database.sqlite', '.phpunit.result.cache',
+    'project.txt', '.env', '.env.*', '*.pem', '*.key', '*.p12', '*.pfx',
+    'database.sqlite', '.phpunit.result.cache',
     'update_project.py', '.DS_Store', 'Thumbs.db', 'installed.lock',
     '*.zip', '*.rar', '*.7z', '*.tar', '*.gz', '*.tgz', '*.bz2', '*.xz', '*.wpress', '*.bak', '*.sql.gz',
     '*.phar', '*.pdf'

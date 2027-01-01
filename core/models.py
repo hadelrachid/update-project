@@ -44,11 +44,12 @@ class ExportResult:
 
 class FileNode:
     """Representa um arquivo ou diretório na árvore escaneada."""
-    def __init__(self, name: str, path: str, is_dir: bool, size_bytes: int = 0):
+    def __init__(self, name: str, path: str, is_dir: bool, size_bytes: int = 0, is_reportable: bool = False):
         self.name = name
         self.path = path
         self.is_dir = is_dir
         self.size_bytes = size_bytes
+        self.is_reportable = is_reportable
         self.children: List['FileNode'] = []
         self.is_ignored = False 
 

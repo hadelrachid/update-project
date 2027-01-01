@@ -1,12 +1,36 @@
 import os
 import time
 from datetime import datetime
-from typing import Callable, List, Optional
-from core.tree_formatter import TreeFormatter
+from typing import Callable, Dict, List, Optional, Tuple
+
 from core.filters import FileFilter
-from core.fs_utils import atomic_replace, safe_remove
+from core.fs_utils import atomic_replace, read_text_resilient, safe_remove
+from core.manifest import build_integrity_summary, format_integrity_manifest
 from core.security import SecretScrubber
-from version import __version__, __app_name__
+from core.tree_formatter import TreeFormatter
+from version import __app_name__, __version__
+
+
+def _split_oversized_block(block: str, max_payload_bytes: int) -> List[str]:
+    """Divide um bloco de arquivo individual que excede o limite de bytes da parte."""
+    if len(block.encode("utf-8")) <= max_payload_bytes:
+        return [block]
+
+    slices: List[str] = []
+    current_lines: List[str] = []
+    current_size = 0
+    for line in block.splitlines(keepends=True):
+        line_bytes = len(line.encode("utf-8"))
+        if current_lines and (current_size + line_bytes > max_payload_bytes):
+            slices.append("".join(current_lines))
+            current_lines = []
+            current_size = 0
+        current_lines.append(line)
+        current_size += line_bytes
+    if current_lines:
+        slices.append("".join(current_lines))
+    return slices
+
 
 class ReportGenerator:
     def generate(
@@ -17,109 +41,161 @@ class ReportGenerator:
         output_file: str,
         progress_callback: Callable[[int, int, str], None] = None,
         scrub_secrets: bool = True,
-        max_kb: Optional[int] = None
+        max_kb: Optional[int] = None,
     ):
         tree_str = TreeFormatter.get_tree_string(root_path, selected_paths, progress_callback)
-        
-        files_to_read = []
-        for p in selected_paths:
-            if file_filter.is_allowed_for_report(p):
-                # Evita ler o próprio arquivo de saída se já existir
-                if os.path.abspath(p) == os.path.abspath(output_file) or p.endswith('.tmp'):
-                    continue
+
+        files_to_read: List[str] = []
+        omitted_items: List[Tuple[str, str]] = []
+        abs_output = os.path.abspath(output_file)
+
+        for p in sorted(selected_paths):
+            if os.path.isdir(p):
+                continue
+            if os.path.abspath(p) == abs_output or p.lower().endswith(".tmp"):
+                continue
+            rel = os.path.relpath(p, root_path).replace("\\", "/")
+            if hasattr(file_filter, "evaluate_for_report"):
+                allowed, reason = file_filter.evaluate_for_report(p, rel_path=rel)
+            else:
+                allowed = file_filter.is_allowed_for_report(p)
+                reason = None if allowed else "filtrado"
+            if allowed:
                 files_to_read.append(p)
-        
-        files_to_read.sort()
+            else:
+                omitted_items.append((rel, reason or "filtrado"))
+
         total_files = len(files_to_read)
         project_name = os.path.basename(os.path.normpath(root_path))
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        profile_name = getattr(file_filter, 'profile', 'audit').upper()
-        
-        # Escrita Atômica: grava primeiro em um arquivo temporário (.tmp)
-        temp_output = output_file + ".tmp"
-        
-        read_errors = []
+        export_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+        profile_name = getattr(file_filter, "profile", "audit").upper()
+
+        read_errors: List[Tuple[str, str]] = []
+        encoding_warnings: List[Tuple[str, str]] = []
+        redacted_files: Dict[str, List[int]] = {}
         redacted_secrets = 0
         rendered_blocks: List[str] = []
-        
-        try:
-            with open(temp_output, 'w', encoding='utf-8') as f_out:
-                header_text = (
-                    "/* " + "="*76 + " */\n"
-                    f"/* PROJETO: {project_name}\n"
-                    f"/* DATA DE GERAÇÃO: {now_str}\n"
-                    f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
-                    f"/* TOTAL DE ARQUIVOS CONSOLIDADOS: {total_files}\n"
-                    f"/* FERRAMENTA: {__app_name__} v{__version__} (Codebase Context Packer & Auditor)\n"
-                    "/* FINALIDADE: Auditoria de código, revisão estática e contexto integral para IAs\n"
-                    "/* " + "-"*76 + " */\n"
-                    "/* DIRETRIZES DE AUDITORIA PARA MODELOS DE IA (LLMs):\n"
-                    "/* 1. Analise exclusivamente as evidências presentes neste contexto consolidado.\n"
-                    "/* 2. Diferencie fatos comprovados no código de inferências ou suposições.\n"
-                    "/* 3. Se faltar contexto para confirmar uma tese, declare explicitamente a limitação.\n"
-                    "/* 4. Cite sempre os caminhos de arquivos e símbolos ao sustentar cada apontamento.\n"
-                    "/* " + "="*76 + " */\n\n"
-                    "/* " + "-"*76 + " */\n"
-                    "/* ESTRUTURA DO PROJETO (ÁRVORE HIERÁRQUICA DE ARQUIVOS)\n"
-                    "/* " + "-"*76 + " */\n\n"
-                    f"{tree_str}\n\n"
-                    "/* " + "="*76 + " */\n"
-                    "/* CONTEÚDO DOS ARQUIVOS CONSOLIDADOS DO PROJETO\n"
-                    "/* " + "="*76 + " */\n\n"
-                )
-                f_out.write(header_text)
-                
-                last_emit = 0.0
-                for i, f_path in enumerate(files_to_read, 1):
-                    relative_path = os.path.relpath(f_path, root_path).replace("\\", "/")
-                    now = time.monotonic()
-                    if progress_callback and (i == 1 or i == total_files or (now - last_emit) >= 0.035):
-                        last_emit = now
-                        progress_callback(i, total_files, f"Lendo: {relative_path}")
-                    
-                    try:
-                        with open(f_path, 'r', encoding='utf-8', errors='ignore') as f_in:
-                            content = f_in.read()
-                            if scrub_secrets:
-                                content, count = SecretScrubber.scrub(content)
-                                redacted_secrets += count
-                    except Exception as e:
-                        read_errors.append((relative_path, str(e)))
-                        content = f"// [Erro de leitura no arquivo: {e}]"
 
-                    block = (
-                        "/* " + "-"*76 + " */\n"
-                        f"// Arquivo: {project_name}/{relative_path}\n"
-                        "/* " + "-"*76 + " */\n\n"
-                        f"{content}\n\n"
-                    )
-                    f_out.write(block)
-                    if max_kb and max_kb > 0:
-                        rendered_blocks.append(block)
-            
-            # Se a gravação foi bem-sucedida, substitui o arquivo final atomicamente
+        last_emit = 0.0
+        for i, f_path in enumerate(files_to_read, 1):
+            relative_path = os.path.relpath(f_path, root_path).replace("\\", "/")
+            now = time.monotonic()
+            if progress_callback and (i == 1 or i == total_files or (now - last_emit) >= 0.035):
+                last_emit = now
+                progress_callback(i, total_files, f"Lendo: {relative_path}")
+
+            try:
+                content, enc_fallback = read_text_resilient(f_path)
+                if enc_fallback:
+                    encoding_warnings.append((relative_path, enc_fallback))
+                if scrub_secrets:
+                    content, count, lines = SecretScrubber.scrub_with_details(content)
+                    if count > 0:
+                        redacted_secrets += count
+                        redacted_files[relative_path] = lines
+            except Exception as e:
+                read_errors.append((relative_path, str(e)))
+                content = f"// [Erro de leitura no arquivo: {e}]"
+
+            block = (
+                "/* " + "-" * 76 + " */\n"
+                f"// Arquivo: {project_name}/{relative_path}\n"
+                "/* " + "-" * 76 + " */\n\n"
+                f"{content}\n\n"
+            )
+            rendered_blocks.append(block)
+
+        body_text = "".join(rendered_blocks)
+        body_bytes = len(body_text.encode("utf-8"))
+
+        integrity_summary = build_integrity_summary(
+            included_count=total_files,
+            omitted_items=omitted_items,
+            redacted_files=redacted_files,
+            encoding_warnings=encoding_warnings,
+            read_errors=read_errors,
+            content_bytes=body_bytes + len(tree_str.encode("utf-8")),
+        )
+        integrity_block = format_integrity_manifest(integrity_summary)
+
+        header_text = (
+            "/* " + "=" * 76 + " */\n"
+            f"/* PROJETO: {project_name}\n"
+            f"/* EXPORT_ID: {export_id}\n"
+            f"/* DATA DE GERAÇÃO: {now_str}\n"
+            f"/* PERFIL DE EXPORTAÇÃO: {profile_name}\n"
+            f"/* TOTAL DE ARQUIVOS CONSOLIDADOS: {total_files}\n"
+            f"/* FERRAMENTA: {__app_name__} v{__version__} (Codebase Context Packer & Auditor)\n"
+            "/* FINALIDADE: Auditoria de código, revisão estática e contexto integral para IAs\n"
+            "/* " + "-" * 76 + " */\n"
+            "/* DIRETRIZES DE AUDITORIA PARA MODELOS DE IA (LLMs):\n"
+            "/* 1. Analise exclusivamente as evidências presentes neste contexto consolidado.\n"
+            "/* 2. Diferencie fatos comprovados no código de inferências ou suposições.\n"
+            "/* 3. Se faltar contexto para confirmar uma tese, declare explicitamente a limitação.\n"
+            "/* 4. Cite sempre os caminhos de arquivos e símbolos ao sustentar cada apontamento.\n"
+            "/* " + "=" * 76 + " */\n\n"
+            f"{integrity_block}\n"
+            "/* " + "-" * 76 + " */\n"
+            "/* ESTRUTURA DO PROJETO (ÁRVORE HIERÁRQUICA DE ARQUIVOS)\n"
+            "/* " + "-" * 76 + " */\n\n"
+            f"{tree_str}\n\n"
+            "/* " + "=" * 76 + " */\n"
+            "/* CONTEÚDO DOS ARQUIVOS CONSOLIDADOS DO PROJETO\n"
+            "/* " + "=" * 76 + " */\n\n"
+        )
+
+        temp_output = output_file + ".tmp"
+        try:
+            with open(temp_output, "w", encoding="utf-8") as f_out:
+                f_out.write(header_text)
+                f_out.write(body_text)
             atomic_replace(temp_output, output_file)
-            
         except Exception:
             safe_remove(temp_output)
             raise
 
         chunk_files: List[str] = []
         if max_kb and max_kb > 0 and rendered_blocks:
-            max_bytes = max_kb * 1024
-            base_no_ext, ext = os.path.splitext(output_file)
-            part_idx = 1
+            max_bytes = max(512, max_kb * 1024)
+            header_reserve = 320  # margem segura para cabeçalho de continuidade da parte
+            payload_budget = max(256, max_bytes - header_reserve)
+
+            # Quebra blocos individuais maiores que o orçamento para garantir respeito ao limite
+            sized_slices: List[str] = []
+            for block in rendered_blocks:
+                sized_slices.extend(_split_oversized_block(block, payload_budget))
+
+            grouped_parts: List[List[str]] = []
             current_parts: List[str] = []
             current_size = 0
+            for piece in sized_slices:
+                piece_bytes = len(piece.encode("utf-8"))
+                if current_parts and (current_size + piece_bytes > payload_budget):
+                    grouped_parts.append(current_parts)
+                    current_parts = []
+                    current_size = 0
+                current_parts.append(piece)
+                current_size += piece_bytes
+            if current_parts:
+                grouped_parts.append(current_parts)
 
-            def _flush_chunk(idx: int, chunks: List[str]):
+            total_parts = len(grouped_parts)
+            base_no_ext, ext = os.path.splitext(output_file)
+            for idx, chunks in enumerate(grouped_parts, 1):
                 chunk_path = f"{base_no_ext}_part{idx}{ext}"
                 chunk_tmp = chunk_path + ".tmp"
+                prev_label = f"{idx - 1:02d}" if idx > 1 else "NONE"
+                next_label = f"{idx + 1:02d}" if idx < total_parts else "NONE"
+                part_header = (
+                    f"/* PROJETO: {project_name} | EXPORT_ID: {export_id} | PERFIL: {profile_name} */\n"
+                    f"/* PARTE: {idx:02d}/{total_parts:02d} | ANTERIOR: {prev_label} | PRÓXIMA: {next_label} */\n"
+                    f"/* COMPLETUDE_GLOBAL: {integrity_summary['completeness']} | "
+                    f"ARQUIVOS_TOTAIS: {total_files} */\n\n"
+                )
                 try:
                     with open(chunk_tmp, "w", encoding="utf-8") as f_chunk:
-                        f_chunk.write(f"/* PROJETO: {project_name} | PARTE {idx} | PERFIL: {profile_name} */\n\n")
-                        if idx == 1:
-                            f_chunk.write(f"{tree_str}\n\n")
+                        f_chunk.write(part_header)
                         f_chunk.write("".join(chunks))
                     atomic_replace(chunk_tmp, chunk_path)
                     chunk_files.append(chunk_path)
@@ -127,23 +203,14 @@ class ReportGenerator:
                     safe_remove(chunk_tmp)
                     raise
 
-            for block in rendered_blocks:
-                block_bytes = len(block.encode("utf-8"))
-                if current_parts and (current_size + block_bytes > max_bytes):
-                    _flush_chunk(part_idx, current_parts)
-                    part_idx += 1
-                    current_parts = []
-                    current_size = 0
-                current_parts.append(block)
-                current_size += block_bytes
-
-            if current_parts:
-                _flush_chunk(part_idx, current_parts)
-
         return {
             "total_files": total_files,
             "read_errors": read_errors,
             "redacted_secrets": redacted_secrets,
+            "redacted_files": redacted_files,
+            "encoding_warnings": encoding_warnings,
+            "omitted_items": omitted_items,
             "chunk_files": chunk_files,
-            "profile": profile_name
+            "integrity": integrity_summary,
+            "profile": profile_name,
         }

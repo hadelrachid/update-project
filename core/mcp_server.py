@@ -41,6 +41,11 @@ class McpServer:
                 "items": {"type": "string"},
                 "description": "Subpastas ou arquivos relativos à raiz para restringir o escopo (ex: ['src/Plugins/commerce']).",
             },
+            "respect_gitignore": {
+                "type": "boolean",
+                "default": True,
+                "description": "Respeita automaticamente o arquivo .gitignore da raiz do projeto.",
+            },
         }
 
         return [
@@ -134,11 +139,13 @@ class McpServer:
         profile = args.get("profile", "audit")
         custom_ignore = args.get("custom_ignore_patterns") or []
         subpaths = args.get("subpaths")
+        respect_gitignore = bool(args.get("respect_gitignore", True))
 
         file_filter = create_file_filter(
             profile=profile,
             custom_ignore_patterns=custom_ignore,
             root_path=path,
+            respect_gitignore=respect_gitignore,
         )
 
         if name == "get_project_tree":
@@ -183,7 +190,17 @@ class McpServer:
                 max_chars=max_chars,
                 include_tree=include_tree,
             )
-            return {"content": [{"type": "text", "text": data["context"]}], "isError": False}
+            return {
+                "content": [
+                    {"type": "text", "text": data["context"]},
+                    {
+                        "type": "text",
+                        "text": "INTEGRITY_MANIFEST_JSON:\n"
+                        + json.dumps(data["integrity"], ensure_ascii=False, indent=2),
+                    },
+                ],
+                "isError": False,
+            }
 
         raise KeyError(f"Ferramenta desconhecida: {name}")
 

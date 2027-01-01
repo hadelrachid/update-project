@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml/badge.svg)](https://github.com/hadelrachid/update-project/actions/workflows/tests.yml)
 [![Release](https://github.com/hadelrachid/update-project/actions/workflows/release.yml/badge.svg)](https://github.com/hadelrachid/update-project/releases)
-[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.3.0)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/hadelrachid/update-project/releases/tag/v1.4.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.10+](https://img.shields.io/badge/python-3.10+-green.svg)](https://www.python.org/)
 
@@ -30,11 +30,13 @@ When auditing a real-world codebase across multiple AI models (ChatGPT, Claude, 
 
 ---
 
-## ✨ Key Highlights (v1.3.0)
+## ✨ Key Highlights (v1.4.0)
 
-- **Live Token Estimator + One-Click Copy Context**: See real-time token estimates (with ChatGPT / Claude / Gemini fit indicators) as you toggle folders, and copy context straight to clipboard without creating `.txt` files.
-- **Automatic Secret Scrubber**: Automatically detects and redacts leaked API keys (`sk-...`, `nvapi-...`, `ghp_...`, `AKIA...`, `AIza...`), JWT Bearer tokens, and PEM private keys before exporting.
-- **Native `.gitignore` Support + Smart Chunking (`--max-kb`)**: Respect project `.gitignore` rules with one click and split oversized codebases into `_part1.txt`, `_part2.txt`, etc.
+- **Unified Integrity & Completeness Manifesto (GUI, CLI & MCP)**: explicitly reports `COMPLETUDE: COMPLETO | PARCIAL`, omitted files with reasons (`binary`, `minified`, `limit`), exact lines redacted by secret scrubbing, and encoding fallbacks (`cp1252`/`latin-1`).
+- **Universal Content-Based Text Detection**: automatically captures `Dockerfile`, `Makefile`, `.go`, `.java`, `.toml`, `.scss`, `.MD`, and any text source file without a hardcoded extension allowlist.
+- **Text-Only Live Token Estimator + One-Click Copy Context**: estimates tokens accurately without counting binary images, and copies context straight to clipboard.
+- **Hardened Secret Scrubber**: redacts API keys, WordPress `define('DB_PASSWORD', ...)`, JSON passwords, database URLs (`postgres://...`), `.env.*`, `*.pem`, and `*.key`, reporting exact redacted line numbers.
+- **Full `.gitignore` Path Matching (GUI, CLI & MCP) + Continuous Chunking (`--max-kb`)** with part continuity headers (`PARTE 02/05`).
 - **Agent Skill (`SKILL.md`) & `pyproject.toml` Ready**: Compatible with Claude Code, Cursor, Codex, and Antigravity out of the box, and installable via `pip install .`.
 - **Ready-to-Run Binaries for Windows, Linux & macOS**: Built automatically via GitHub Actions on the [Releases](https://github.com/hadelrachid/update-project/releases) page — no Python installation required.
 - **Built for Large Repositories (WordPress, monorepos, thousands of files)**:
